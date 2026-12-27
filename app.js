@@ -335,15 +335,33 @@ function openShared(text) {
   const raw = text.match(/https?:\/\/[^\s<>"]+/i)?.[0] || '';
   const rest = text.slice(raw ? text.indexOf(raw) + raw.length : 0).trim();
   let page = /<meta/i.test(rest) ? rest : '';
-  if (rest.length > 2000 && /^[A-Za-z0-9+/=\s]+$/.test(rest)) {
+  if (rest.length > 2000 && !page && /^[A-Za-z0-9+/=\s]+$/.test(rest)) {
     try { page = new TextDecoder().decode(Uint8Array.from(atob(rest.replace(/\s/g, '')), c => c.charCodeAt(0))); } catch { /* not a page after all */ }
     if (!page) return { link: splitLink(raw).link, words: '', failed: true };
   }
-  if (!page) return { link: splitLink(text).link, words: raw ? text.replace(raw, ' ').trim() : text.trim() };
+  if (!page || !/<(meta|div|html)/i.test(page)) return { link: splitLink(text).link, words: raw ? text.replace(raw, ' ').trim() : text.trim() };
   const doc = new DOMParser().parseFromString(page, 'text/html'); // inert: runs nothing, loads nothing
+  const user = doc.querySelector('.UsernameText')?.textContent.trim();
+  if (user) { // Instagram's player page: creator, caption, song and tagged place
+    const box = doc.querySelector('.Caption')?.cloneNode(true);
+    box?.querySelectorAll('.CaptionUsername, .CaptionComments').forEach(e => e.remove());
+    box?.querySelectorAll('br').forEach(e => e.replaceWith('\n'));
+    const place = doc.querySelector('.Location')?.textContent.trim() || '';
+    const audio = [...doc.querySelectorAll('.HeaderSecondaryContent > span:not(.LocationAndSponsor)')].map(e => e.textContent.trim()).find(t => t.includes(' · ')) || '';
+    return { link: splitLink(raw).link, words: `${user} on Instagram: "${(box?.textContent || '').trim()}"`, user, place, song: songFrom(audio) };
+  }
   const meta = n => doc.querySelector(`meta[property="og:${n}"]`)?.content || '';
   const words = meta('title') || (/^(www\.)?instagram/i.test(doc.title) ? '' : doc.title);
-  return { link: splitLink(raw).link || safeLink(meta('url')), words, failed: !words };
+  return { link: splitLink(raw).link || safeLink(meta('url')), words, user: meta('url').match(/instagram\.com\/([\w.]+)\/(?:reel|p)\//)?.[1] || '', failed: !words };
+}
+/* "Singer One, Singer Two · Song Name (From "Film")" */
+const HINDI = /sunidhi chauhan|shreya ghoshal|arijit singh|neha kakkar|jubin nautiyal|badshah|pritam|vishal.?shekhar|a\.? ?r\.? rahman|sonu nigam|udit narayan|alka yagnik|kumar sanu|lata mangeshkar|asha bhosle|kishore kumar|mohammed rafi|sachin.?jigar|amit trivedi|shankar.?ehsaan|darshan raval|armaan malik|kk\b|mika singh|sukhwinder|rekha bhardwaj|jonita gandhi|irshad kamil|amitabh bhattacharya|gulzar|javed akhtar|karan aujla|tanishk bagchi|himesh reshammiya|divya kumar/i;
+const SOUTH = /anirudh|devi sri prasad|\bdsp\b|thaman|sid sriram|susheela|ghantasala|ilaiyaraaja|yesudas|s\. ?p\. ?balasubrahmanyam|k\. ?s\. ?chithra|vijay prakash|hombale/i;
+function songFrom(audio) {
+  const at = audio.lastIndexOf(' · ');
+  if (at < 0 || /original (audio|sound)/i.test(audio)) return null;
+  const by = audio.slice(0, at), full = audio.slice(at + 3), film = full.match(/\(From ["“”']?(.+?)["“”']?\)/i)?.[1] || '';
+  return { title: full.replace(/\s*[([].*$/, '').trim() || full, by, film, hindi: HINDI.test(by) || (!!film && !SOUTH.test(by)) };
 }
 const escRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 function areaIn(text) {
@@ -406,29 +424,33 @@ function titlesIn(caption) {
 }
 /* Turn copied or shared words into form fields. Instagram titles read: Creator on Instagram: "caption". */
 function readShared(text, listId) {
-  const { link, words, failed } = openShared(text);
+  const { link, words, failed, user = '', place: tagged = '', song } = openShared(text);
   const ig = words.match(/^\s*(.{1,150}?) on Instagram:\s*["“]?([\s\S]*)/);
   const by = ig ? ig[1].normalize('NFKC').trim() : '';
   const caption = (ig ? ig[2].replace(/["”]\s*$/, '') : words).normalize('NFKC').trim();
-  const all = [by, caption, link].join('\n'), list = listId || suggest(all), l = listOf(list);
+  const all = [by, user, caption, link].join('\n'), list = listId || suggest(all), l = listOf(list);
   const lines = caption.split('\n').map(s => s.replace(/#[\p{L}\p{N}_]+/gu, '').replace(/\s+/g, ' ').trim());
   const first = lines.map(s => s.replace(/\s*📍.*$/u, '')).find(s => /[\p{L}\p{N}]/u.test(s)) || caption.replace(/#/g, '').replace(/\s+/g, ' ').trim();
   let title = first.length > 70 ? first.slice(0, 70).replace(/\s+\S*$/, '') + '…' : first;
   let area = '', detail = '', names = [];
   if (NAMED.includes(list) && caption) {
     names = titlesIn(caption);
-    if (names.length === 1) { title = names[0].title; detail = names[0].detail; }
+    if (names.length === 1 && !(list === 'songs' && song)) { title = names[0].title; detail = names[0].detail; }
   }
-  if (l?.areas && caption) {
+  if (song && (list === 'dance' || list === 'songs') && names.length < 2) {
+    title = song.title;
+    detail = song.film || song.by.split(',').slice(0, 2).join(',');
+  }
+  if (l?.areas && (caption || tagged)) {
     const place = placeIn(caption);
-    area = place.many ? areaIn(first) : areaIn(place.spots) || areaIn(caption);
+    area = place.many ? areaIn(first) : areaIn(place.spots) || areaIn(caption) || areaIn(tagged);
     if (place.many) names = place.all;
     // A restaurant's own post often leaves its name out, because the account is the name.
     const own = /\b(we|we're|our|us|reservations?|now open)\b/i.test(caption) && !/food|eat|blog|vlog|explor|travel|bangalore|bengaluru|\bblr\b|guide|diar/i.test(by);
-    title = place.name || (own && !place.many && by) || title;
+    title = place.name || (!place.many && tagged && placeIn('📍' + tagged).name) || (own && !place.many && by) || title;
   }
-  const note = [by && 'By ' + by, caption !== title && caption].filter(Boolean).join('\n').slice(0, 5000);
-  return { link, list, title: title.slice(0, 300), detail, names: names.length > 1 ? names : [], note, area, types: l && caption ? typesIn(l, all) : [], failed };
+  const note = [by && 'By ' + by, song && `Song: ${song.title}${song.by ? ' · ' + song.by : ''}`, caption !== title && caption].filter(Boolean).join('\n').slice(0, 5000);
+  return { link, list, title: title.slice(0, 300), detail, names: names.length > 1 ? names : [], note, area, types: l ? [...new Set([...(caption ? typesIn(l, all) : []), ...(song?.hindi && ['dance', 'songs'].includes(list) && l.types.includes('Bollywood') ? ['Bollywood'] : [])])] : [], failed };
 }
 
 /* The parts of the form that depend on which list is chosen. */
@@ -759,6 +781,16 @@ if (words) {
   // Arrived from another app's Share menu (for example Instagram).
   if (openShared(words).link) saveShared(words); else itemSheet(readShared(words), true);
 }
+/* As Wishbox learns more words, look again at anything it could not sort before. */
+function resort() {
+  const moves = state.items.filter(i => i.list === 'unsorted' && i.note).map(i => [i, suggest([i.title, i.note].join('\n'))]).filter(([, to]) => to);
+  if (!moves.length) return;
+  commit(() => {
+    for (const [i, to] of moves) { i.list = to; i.types = typesIn(listOf(to), [i.title, i.note].join('\n')); if (listOf(to).areas) i.area ||= areaIn(i.note); }
+    if (!state.items.some(i => i.list === 'unsorted')) state.lists = state.lists.filter(l => l.id !== 'unsorted');
+  }, moves.length === 1 ? `Moved to ${listOf(moves[0][1]).name}` : `${moves.length} moved out of Unsorted`);
+}
+resort();
 collect();
 navigator.storage?.persist?.(); // ask the phone not to clear this data
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
