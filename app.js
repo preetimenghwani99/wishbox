@@ -132,6 +132,8 @@ const safeLink = s => { try { const u = new URL(s); return /^https?:$/.test(u.pr
 
 const isMap = link => /^https:\/\/(maps\.app\.goo\.gl|goo\.gl\/maps|maps\.google\.|maps\.apple\.com|(www\.)?google\.[a-z.]+\/maps)/i.test(link);
 const isReel = link => /^https:\/\/(www\.)?instagram\.com\/([\w.]+\/)?reels?\//i.test(link);
+// Instagram's own free embed, so a saved reel can be watched without leaving the app.
+const embedOf = link => { const m = link.match(/^https:\/\/(?:www\.)?instagram\.com\/(?:[\w.]+\/)?(reel|reels|p|tv)\/([\w-]+)/i); return m ? `https://www.instagram.com/${m[1].toLowerCase() === 'p' ? 'p' : 'reel'}/${m[2]}/embed/` : ''; };
 const mapSearch = q => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q);
 // A saved location if there is one, otherwise a Google Maps search for the name.
 const mapFor = i => i.map || mapSearch([i.title, i.area, CITY].filter(Boolean).join(', '));
@@ -209,7 +211,8 @@ const rowHtml = (i, showList) => {
   return `<div class="row ${i.done ? 'done' : ''}" style="${paint(l)}">
     <button class="check" data-do="toggle" data-id="${i.id}" aria-pressed="${i.done}" aria-label="${esc(l.done)}: ${esc(i.title)}"><span>${svg(UI.check)}</span></button>
     <button class="body" data-do="edit" data-id="${i.id}"><b>${esc(i.title)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</button>
-    ${i.link ? `<a class="icon-btn" href="${esc(i.link)}" target="_blank" rel="noopener noreferrer" aria-label="${isReel(i.link) ? 'Play reel' : 'Open link'}: ${esc(i.title)}">${svg(isReel(i.link) ? UI.play : UI.link)}</a>` : ''}
+    ${embedOf(i.link) ? `<button class="icon-btn" data-do="watch" data-id="${i.id}" aria-label="Watch: ${esc(i.title)}">${svg(UI.play)}</button>`
+      : i.link ? `<a class="icon-btn" href="${esc(i.link)}" target="_blank" rel="noopener noreferrer" aria-label="Open link: ${esc(i.title)}">${svg(UI.link)}</a>` : ''}
     ${l.areas ? `<a class="icon-btn" href="${esc(mapFor(i))}" target="_blank" rel="noopener noreferrer" aria-label="Open ${esc(i.title)} in Google Maps">${svg(ICONS.pin)}</a>` : ''}
   </div>`;
 };
@@ -305,7 +308,7 @@ function openSheet(title, html) {
 }
 const press = btn => btn.parentElement.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === btn));
 const chosen = group => $(`[data-group=${group}] [aria-pressed=true]`, sheet)?.dataset.value;
-const err = m => { const e = $('.error', sheet); e.textContent = m; if (m) e.scrollIntoView({ block: 'nearest' }); };
+const err = m => { const e = $('.error', sheet); if (!e) return; e.textContent = m; if (m) e.scrollIntoView({ block: 'nearest' }); };
 
 /* Pull the first web link out of pasted or shared words. */
 function splitLink(text) {
@@ -374,7 +377,31 @@ function placeIn(caption) {
   const names = [...new Set(spots.map(s => s.split(/[,|•(]|\s[-–—]\s|\.\s|\.$/)[0].replace(/[^\p{L}\p{N})!?]+$/u, '').trim()).filter(n =>
     n.length > 1 && n.length <= 60 && !/^(no\.?\s*)?\d|link|\bbio\b|\bdm\b|^(bangalore|bengaluru|blr|india)$/i.test(n) &&
     !(areaIn(n) && n.replace(/\s/g, '').length <= areaIn(n).replace(/\s/g, '').length + 2)))];
-  return { spots: spots.join('\n'), name: names.length === 1 ? names[0] : '', many: names.length > 1 };
+  return { spots: spots.join('\n'), names, all: names.map(n => ({ title: n, area: areaIn(spots.find(s => s.includes(n)) || '') })), name: names.length === 1 ? names[0] : '', many: names.length > 1 };
+}
+/* Every title a caption names: numbered or bulleted lines first, then "Title by Person", then words in quotes. */
+const NAMED = ['books', 'podcasts', 'movies', 'shows', 'songs'];
+function titlesIn(caption) {
+  const junk = /\b(follow|save|share|comment|link|bio|dm|tag|like|subscribe|part \d)\b/i;
+  const tidy = t => t.replace(/#[\p{L}\p{N}_]+/gu, '').replace(/[\p{Extended_Pictographic}\uFE0F\u20E3]/gu, '').replace(/\s+/g, ' ').trim();
+  const edge = t => t.replace(/^[\s"'“”‘’*:–—-]+|[\s"'“”‘’*:,.–—-]+$/gu, '');
+  const make = t => {
+    const [, title, by] = tidy(t).match(/^(.+?)["”’*]*\s*(?:,?\s+by\s+|\s+[-–—|]\s+)(.+)$/i) || [, tidy(t), ''];
+    return { title: edge(title), detail: edge(by).slice(0, 80) };
+  };
+  const ok = list => {
+    const seen = new Set();
+    return list.filter(n => n.title.length > 1 && n.title.length <= 70 && !junk.test(n.title) && !seen.has(n.title.toLowerCase()) && seen.add(n.title.toLowerCase())).slice(0, 20);
+  };
+  const numbered = ok([...caption.matchAll(/^\s*(?:\d{1,2}\s*[.):\]-]|\d\uFE0F?\u20E3|🔟)\s*(.+)$/gmu)].map(m => make(m[1])));
+  if (numbered.length) return numbered;
+  const bullets = ok([...caption.matchAll(/^\s*(?:[•▪●*➡👉✨⭐✅📚📖📕📗📘📙🎧🎙🎬🎥🍿🎵🎶🎤-]\uFE0F?\s*)+(.+)$/gmu)].filter(m => m[1].split(/\s+/).length <= 12).map(m => make(m[1])));
+  if (bullets.length > 1) return bullets;
+  const W = "[\\p{Lu}\\p{N}][\\p{L}\\p{N}'’&:.-]*";
+  const P = "(?:\\p{Lu}\\.|\\p{Lu}[\\p{L}'’-]+)";
+  const by = ok([...caption.matchAll(new RegExp(`["“]?(${W}(?:[ ](?:${W}|of|the|and|a|an|in|to|for|with|on|is))*)["”]?,? by (${P}(?: ${P}){0,2})`, 'gu'))].map(m => ({ title: edge(m[1]), detail: edge(m[2]) })));
+  if (by.length) return by;
+  return ok([...caption.matchAll(/[“"]([^“”"\n]{2,60})[”"]/gu)].map(m => ({ title: edge(tidy(m[1])), detail: '' })));
 }
 /* Turn copied or shared words into form fields. Instagram titles read: Creator on Instagram: "caption". */
 function readShared(text, listId) {
@@ -386,16 +413,21 @@ function readShared(text, listId) {
   const lines = caption.split('\n').map(s => s.replace(/#[\p{L}\p{N}_]+/gu, '').replace(/\s+/g, ' ').trim());
   const first = lines.map(s => s.replace(/\s*📍.*$/u, '')).find(s => /[\p{L}\p{N}]/u.test(s)) || caption.replace(/#/g, '').replace(/\s+/g, ' ').trim();
   let title = first.length > 70 ? first.slice(0, 70).replace(/\s+\S*$/, '') + '…' : first;
-  const note = [by && 'By ' + by, caption !== title && caption].filter(Boolean).join('\n').slice(0, 5000);
-  let area = '';
+  let area = '', detail = '', names = [];
+  if (NAMED.includes(list) && caption) {
+    names = titlesIn(caption);
+    if (names.length === 1) { title = names[0].title; detail = names[0].detail; }
+  }
   if (l?.areas && caption) {
     const place = placeIn(caption);
     area = place.many ? areaIn(first) : areaIn(place.spots) || areaIn(caption);
+    if (place.many) names = place.all;
     // A restaurant's own post often leaves its name out, because the account is the name.
     const own = /\b(we|we're|our|us|reservations?|now open)\b/i.test(caption) && !/food|eat|blog|vlog|explor|travel|bangalore|bengaluru|\bblr\b|guide|diar/i.test(by);
     title = place.name || (own && !place.many && by) || title;
   }
-  return { link, list, title: title.slice(0, 300), note, area, types: l && caption ? typesIn(l, all) : [], failed };
+  const note = [by && 'By ' + by, caption !== title && caption].filter(Boolean).join('\n').slice(0, 5000);
+  return { link, list, title: title.slice(0, 300), detail, names: names.length > 1 ? names : [], note, area, types: l && caption ? typesIn(l, all) : [], failed };
 }
 
 /* The parts of the form that depend on which list is chosen. */
@@ -418,14 +450,19 @@ function formArea(f) {
   return a ? (a.value === '+' ? f.elements.newarea.value.trim() : a.value) : '';
 }
 
+let found = []; // separate titles the open form will save
 function itemSheet(i, shared) {
+  found = i.names || [];
   const isNew = !i.id;
   if (!state.lists.length) return listSheet();
   const l = listOf(i.list);
   openSheet(isNew ? (!shared ? 'Save something' : i.list && i.note ? 'Does this look right?' : 'Where should this go?') : 'Edit', `<form data-form="item" data-id="${i.id || ''}">
     <div><div class="label" id="lb">List</div><div class="chips" data-group="list" role="group" aria-labelledby="lb">${state.lists.map(x =>
       `<button type="button" class="chip" style="${paint(x)}" data-do="press" data-value="${x.id}" aria-pressed="${x.id === i.list}">${svg(ICONS[x.icon])}${esc(x.name)}</button>`).join('')}</div></div>
-    <label>Name<input name="title" maxlength="300" autocomplete="off" placeholder="${shared ? 'Optional, e.g. the step or cafe name' : 'What is it?'}" value="${esc(i.title || '')}"></label>
+    ${i.names?.length ? `<div id="found"><div class="label">Found in this reel (tap to leave one out)</div><div class="chips" data-group="names" style="--c:var(--go);--ink:var(--go-ink)">${i.names.map((n, k) =>
+      `<button type="button" class="chip" data-do="tick" data-value="${k}" aria-pressed="true">${esc([n.title, n.detail || n.area].filter(Boolean).join(' · '))}</button>`).join('')}</div>
+      <button type="button" class="plain" data-do="asone">Save as one entry instead</button></div>` : ''}
+    <label id="namebox" ${i.names?.length ? 'hidden' : ''}>Name<input name="title" maxlength="300" autocomplete="off" placeholder="${shared ? 'Optional, e.g. the step or cafe name' : 'What is it?'}" value="${esc(i.title || '')}"></label>
     <div><label for="link">Link</label><div class="with-btn"><input id="link" name="link" inputmode="url" autocapitalize="off" autocomplete="off" placeholder="Paste an Instagram or web link" value="${esc(i.link || '')}">
       <button type="button" class="second" data-do="paste" data-id="link">Paste</button></div></div>
     <div class="stack" id="extra">${extraHtml(l, i)}</div>
@@ -458,9 +495,16 @@ function pickSheet(listId, notId) {
   const i = pool[Math.floor(Math.random() * pool.length)], l = listOf(i.list);
   openSheet('How about this?', `<div class="stack"><div class="picked" style="${paint(l)}">${esc(i.title)}<small>${esc([l.name, i.area, i.detail].filter(Boolean).join(' · '))}</small></div>
     ${l.areas ? `<a class="second" href="${esc(mapFor(i))}" target="_blank" rel="noopener noreferrer">Open in Google Maps</a>` : ''}
-    ${i.link ? `<a class="second" href="${esc(i.link)}" target="_blank" rel="noopener noreferrer">Open link</a>` : ''}
+    ${embedOf(i.link) ? `<button class="second" data-do="watch" data-id="${i.id}">Watch the reel</button>` : i.link ? `<a class="second" href="${esc(i.link)}" target="_blank" rel="noopener noreferrer">Open link</a>` : ''}
     ${all.length > 1 ? `<button class="primary" data-do="pick" data-id="${listId || ''}" data-not="${i.id}">Pick another</button>` : ''}</div>`);
 }
+
+function watchSheet(i) {
+  openSheet(i.title, `<div class="stack"><iframe class="reel" src="${esc(embedOf(i.link))}" title="Instagram: ${esc(i.title)}" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen></iframe>
+    ${navigator.onLine ? '' : '<p class="error">You are offline. Reels need internet to play.</p>'}
+    <a class="second" href="${esc(i.link)}" target="_blank" rel="noopener noreferrer">Open in Instagram</a></div>`);
+}
+sheet.addEventListener('close', () => { if (!sheet.open) sheet.innerHTML = ''; }); // also stops a playing reel
 
 function settingsSheet() {
   openSheet('Your data', `<div class="stack"><p class="soft">Everything is stored only on this phone. If you lose the phone, remove the app or clear its data, your lists go too. Save a backup file now and then.</p>
@@ -520,6 +564,7 @@ const actions = {
     if (failed) err('Instagram did not share the details of this one, so add the name yourself.');
   },
   type: (id, btn) => { filters[id].type = btn.dataset.value; render(); },
+  asone: () => { found = []; $('#found').remove(); $('#namebox').hidden = false; },
   tick: (_, btn) => btn.setAttribute('aria-pressed', btn.getAttribute('aria-pressed') !== 'true'),
   findmap: () => {
     const f = $('form', sheet), name = f.elements.title.value.trim();
@@ -537,6 +582,7 @@ const actions = {
     }, () => $('.error', sheet) && err('Could not get your location. Allow location for this app, or paste a Google Maps link.'), { enableHighAccuracy: true, timeout: 15000 });
   },
   edit: id => itemSheet(itemOf(id)),
+  watch: id => watchSheet(itemOf(id)),
   newlist: () => listSheet(),
   editlist: id => listSheet(listOf(id)),
   settings: settingsSheet,
@@ -609,6 +655,8 @@ document.addEventListener('submit', e => {
     const link = readLink(val('link')), map = f.elements.map ? readLink(val('map')) : '';
     if (link === null || map === null) return err('That link does not look right. Check it or clear it.');
     const list = chosen('list');
+    const picks = found.filter((_, k) => $(`[data-group=names] [data-value="${k}"]`, sheet)?.getAttribute('aria-pressed') === 'true');
+    if (found.length && !picks.length) return err('Tap at least one name, or save it as one entry.');
     if (!val('title') && map && !link) return err('Add the name of the place.');
     if (!val('title') && !link) return err('Add a name or a link.');
     if (!list) return err('Choose a list.');
@@ -616,7 +664,8 @@ document.addEventListener('submit', e => {
     const data = { list, title, link, map, types: ticked(), area: formArea(f), detail: val('detail'), note: val('note') };
     const quick = $('.quick input', app);
     if (quick && !id) quick.value = '';
-    const ok = commit(() => id ? Object.assign(itemOf(id), data, { updated: Date.now() }) : state.items.push(newItem(data)), id ? 'Saved' : `Saved to ${listOf(list).name}`);
+    const several = picks.map(n => newItem({ ...data, title: n.title, detail: n.detail || data.detail, area: n.area || data.area }));
+    const ok = commit(() => several.length ? state.items.push(...several) : id ? Object.assign(itemOf(id), data, { updated: Date.now() }) : state.items.push(newItem(data)), id ? 'Saved' : `${several.length ? several.length + ' saved' : 'Saved'} to ${listOf(list).name}`);
     if (ok) sheet.close(); else err('Could not save. Your phone storage may be full.');
   } else if (f.dataset.form === 'list') {
     const name = val('name');
