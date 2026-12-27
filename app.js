@@ -1,5 +1,6 @@
 'use strict';
-/* Wishbox: lists are kept in this phone's own storage and are never sent anywhere.
+/* Wishbox: lists are kept in this phone's own storage.
+   The one thing looked up online is the name of a saved place with no area, using OpenStreetMap's free search (Photon).
    If automatic saving is turned on, the app also collects shared reels from the owner's private GitHub inbox. */
 
 const KEY = 'wishbox.v1', OLD_KEY = 'someday.v1'; // the app was first called Someday
@@ -76,7 +77,8 @@ const UI = {
   dice: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.500 8.500h.01M15.500 15.500h.01M12 12h.01" stroke-width="3"/>',
 };
 const T = (id, name, icon, color, noun, detail, todo, done, types = [], areas = false) => ({ id, name, icon, color, noun, detail, todo, done, types, areas });
-const AREAS = ['Banashankari', 'Basavanagudi', 'Bellandur', 'BTM Layout', 'Church Street', 'Domlur', 'Electronic City', 'Frazer Town', 'Hebbal', 'HSR Layout', 'Indiranagar', 'Jayanagar', 'JP Nagar', 'Kalyan Nagar', 'Kammanahalli', 'Koramangala', 'Malleshwaram', 'Marathahalli', 'MG Road', 'Rajajinagar', 'Sadashivanagar', 'Sarjapur Road', 'Ulsoor', 'Whitefield', 'Yelahanka'];
+const AREAS = ['Banashankari', 'Basavanagudi', 'Bellandur', 'BTM Layout', 'Church Street', 'Domlur', 'Electronic City', 'Frazer Town', 'Hebbal', 'HSR Layout', 'Indiranagar', 'Jayanagar', 'JP Nagar', 'Kalyan Nagar', 'Kammanahalli', 'Koramangala', 'Malleshwaram', 'Marathahalli', 'MG Road', 'Rajajinagar', 'Sadashivanagar', 'Sarjapur Road', 'Ulsoor', 'Whitefield', 'Yelahanka',
+  'Ashok Nagar', 'Bannerghatta Road', 'Basaveshwaranagar', 'Benson Town', 'Brigade Road', 'Brookefield', 'Cooke Town', 'Cox Town', 'Cunningham Road', 'CV Raman Nagar', 'Devanahalli', 'Hennur', 'Kanakapura Road', 'KR Puram', 'Lavelle Road', 'Mahadevapura', 'Nagarbhavi', 'Old Airport Road', 'Residency Road', 'Richmond Town', 'RR Nagar', 'RT Nagar', 'Sahakar Nagar', 'Seshadripuram', 'Shivajinagar', 'St Marks Road', 'Thanisandra', 'Vasanth Nagar', 'Vijayanagar', 'Yeshwanthpur'];
 const CITY = 'Bangalore';
 const START = [
   T('books', 'Books', 'book', 0, 'a book', 'Author', 'to read', 'Read', ['Psychology', 'Fiction', 'Non-fiction', 'Audiobooks']),
@@ -112,7 +114,7 @@ const HINTS = [
   ['recipes', /\brecipes?\b|\bingredients\b|\btbsp\b|\btsp\b/gi],
   ['movies', /imdb\.com|letterboxd|\bmovies?\b|\bfilms?\b|\bcinema\b|\bott\b|netflix|prime video/gi],
   ['shows', /\bweb ?series\b|\btv show\b|\bseason \d/gi],
-  ['books', /goodreads|\bnovels?\b|\bauthors?\b|bookstagram|\bbooks\b|\bbook (?:review|rec|club)|\bmust.?read\b|audiobook/gi],
+  ['books', /goodreads|\bnovels?\b|\bauthors?\b|bookstagram|\bbooks\b|\bbook (?:review|rec|club)|\bmust.?read\b|\b(?:this|my|favou?rite|good|great|best|new|next) book\b|audiobook/gi],
 ];
 // Other words that mean the same as a type. A type's own name always counts too.
 const TYPE_WORDS = {
@@ -131,7 +133,7 @@ const TYPE_WORDS = {
   'Games': /bowling|escape room|board ?game|arcade|laser tag|paintball|trampoline/i, 'Shows and events': /stand.?up comedy|open mic|museum|exhibition|flea market|\bevents?\b/i, 'Day trips': /weekend getaway/i,
   'Psychology': /psycholog|mindset|habits/i, 'Audiobooks': /audible/i,
 };
-const AREA_ALSO = { 'HSR Layout': ['HSR'], 'BTM Layout': ['BTM'], 'Malleshwaram': ['Malleswaram'], 'Ulsoor': ['Halasuru'], 'Koramangala': ['Kormangala'], 'Sarjapur Road': ['Sarjapur', 'Sarjapura'], 'Electronic City': ['Ecity', 'E-city'], 'JP Nagar': ['J P Nagar', 'J.P. Nagar'], 'MG Road': ['M G Road', 'M.G. Road'], 'Marathahalli': ['Marathalli'] };
+const AREA_ALSO = { 'HSR Layout': ['HSR'], 'BTM Layout': ['BTM'], 'Malleshwaram': ['Malleswaram'], 'Ulsoor': ['Halasuru'], 'Koramangala': ['Kormangala'], 'Sarjapur Road': ['Sarjapur', 'Sarjapura'], 'Electronic City': ['Ecity', 'E-city'], 'JP Nagar': ['J P Nagar', 'J.P. Nagar'], 'MG Road': ['M G Road', 'M.G. Road'], 'Marathahalli': ['Marathalli'], 'Vasanth Nagar': ['Vasant Nagar'], 'Domlur': ['Domluru'], 'Kalyan Nagar': ['Kalyanagar'], 'Ashok Nagar': ['Ashokanagar'], 'RR Nagar': ['Rajarajeshwari Nagar'], 'Brookefield': ['Brookfield'] };
 
 const $ = (s, el = document) => el.querySelector(s);
 const app = $('#app'), sheet = $('#sheet'), toastEl = $('#toast');
@@ -165,7 +167,7 @@ function clean(d) {
   const items = d.items.filter(i => i && okId(i.id) && ids.has(i.list) && str(i.title, 300).trim()).map(i => ({
     id: i.id, list: i.list, title: str(i.title, 300), detail: str(i.detail, 300), note: str(i.note, 5000),
     types: strs(i.types, 40), area: str(i.area, 60), map: safeLink(i.map),
-    link: safeLink(i.link), done: !!i.done, created: +i.created || 0, updated: +i.updated || 0,
+    link: safeLink(i.link), done: !!i.done, looked: !!i.looked, created: +i.created || 0, updated: +i.updated || 0,
   }));
   return { v: [2, 3].includes(d.v) ? d.v : 1, lists, items };
 }
@@ -193,7 +195,7 @@ function load() {
   localStorage.setItem(KEY + '.damaged', raw); // never throw away data we could not read
   return fresh();
 }
-let state = load();
+let state = load(), areaTimer;
 function commit(change, message) {
   const before = JSON.stringify(state);
   change();
@@ -206,6 +208,8 @@ function commit(change, message) {
     return false;
   }
   render();
+  clearTimeout(areaTimer);
+  areaTimer = setTimeout(fillAreas, 1500);
   if (message) toast(message, () => { state = JSON.parse(before); localStorage.setItem(KEY, before); render(); });
   return true;
 }
@@ -418,33 +422,55 @@ function placeIn(caption) {
 /* Every title a caption names: numbered or bulleted lines first, then "Title by Person", then words in quotes. */
 const NAMED = ['books', 'podcasts', 'movies', 'shows', 'songs'];
 function titlesIn(caption) {
-  const junk = /\b(follow|save|share|comment|link|bio|dm|tag|like|subscribe|part \d)\b/i;
+  const junk = /\b(follow|save|share|comment|link|bio|dm|tag|subscribe|part \d|like (?:this|if|and|for))\b/i;
   const tidy = t => t.replace(/#[\p{L}\p{N}_]+/gu, '').replace(/[\p{Extended_Pictographic}\uFE0F\u20E3]/gu, '').replace(/\s+/g, ' ').trim();
   const edge = t => t.replace(/^[\s"'“”‘’*:–—-]+|[\s"'“”‘’*:,.–—-]+$/gu, '');
   const make = t => {
-    const [, title, by] = tidy(t).match(/^(.+?)["”’*]*\s*(?:,?\s+by\s+|\s+[-–—|]\s+)(.+)$/i) || [, tidy(t), ''];
-    return { title: edge(title), detail: edge(by).slice(0, 80) };
+    t = tidy(t).replace(/\s+(?:and|&) (?:many )?more\W*$/i, '').replace(/^(?:(?:book|title)\s*[:–-]\s*)/i, '');
+    const [, title, by] = t.match(/^(.+?)["”’*]*\s*(?:,?\s+by\s+|\s+[-–—|]\s+)(.+)$/i) || [, t, ''];
+    const short = title.length > 60 ? title.split(/\s*[:(]|\.\s/)[0] : title; // leave a long description out of the name
+    return { title: edge(short), detail: edge(by.split(/\s+[-–—|]\s+|\s*[:(]|(?<=\p{Ll}{2})\.\s/u)[0]).slice(0, 80) };
   };
   const ok = list => {
     const seen = new Set();
     return list.filter(n => n.title.length > 1 && n.title.length <= 70 && !junk.test(n.title) && !seen.has(n.title.toLowerCase()) && seen.add(n.title.toLowerCase())).slice(0, 20);
   };
   const numbered = ok([...caption.matchAll(/^\s*(?:\d{1,2}\s*[.):\]-]|\d\uFE0F?\u20E3|🔟)\s*(.+)$/gmu)].map(m => make(m[1])));
+  const run = [...caption.matchAll(/(?:^|\s)(?:(\d{1,2})[.)]|(\d)\uFE0F?\u20E3)\s*(\S[^\n]*?)(?=\s+(?:\d{1,2}[.)]|\d\uFE0F?\u20E3)\s*\S|\n|$)/gu)]; // "1. One 2. Two" on one line
+  if (run.length > 1 && run.length > numbered.length && +(run[0][1] || run[0][2]) === 1) { const inline = ok(run.map(m => make(m[3]))); if (inline.length > 1) return inline; }
   if (numbered.length) return numbered;
   const bullets = ok([...caption.matchAll(/^\s*(?:[•▪●*➡👉✨⭐✅📚📖📕📗📘📙🎧🎙🎬🎥🍿🎵🎶🎤-]\uFE0F?\s*)+(.+)$/gmu)].filter(m => m[1].split(/\s+/).length <= 12).map(m => make(m[1])));
   if (bullets.length > 1) return bullets;
+  const rows = caption.split('\n').map(r => r.trim());
+  const marks = rows.map(r => r.match(/^(\p{Extended_Pictographic})\uFE0F?\s*(.+)$/u)).filter(Boolean); // the same emoji starting several lines
+  const mark = marks.map(m => m[1]).find((e, _, all) => all.filter(x => x === e).length > 1);
+  if (mark) { const same = ok(marks.filter(m => m[1] === mark && m[2].split(/\s+/).length <= 12).map(m => make(m[2]))); if (same.length > 1) return same; }
+  const pairs = ok(rows.filter(r => r.length <= 110 && /^["“']?[\p{Lu}\p{N}].{1,60}?["”']?,?\s+(?:by|[-–—|])\s+\p{Lu}[\p{L}.'’-]*(?:\s+\p{Lu}[\p{L}.'’-]*){0,3}\W*$/u.test(r)).map(make));
+  if (pairs.length > 1) return pairs;
+  const head = rows.findIndex(r => /\b(?:books?|titles|reads|movies|films|songs|podcasts)\b[^:\n]{0,40}:/i.test(r) && !/https?:/.test(r)); // "Books mentioned: A, B, C"
+  if (head >= 0) {
+    const after = rows[head].slice(rows[head].indexOf(':') + 1).trim(), below = rows.slice(head + 1), end = below.findIndex((r, k) => (k > 0 && !r) || /^#/.test(r));
+    const parts = after ? after.split(/\s*[,;|•]\s*(?:and\s+)?|\s+&\s+/) : below.slice(0, end < 0 ? below.length : end).filter(Boolean);
+    const named = ok(parts.filter(p => p.split(/\s+/).length <= 10).map(make));
+    if (named.length > 1) return named;
+  }
   const W = "[\\p{Lu}\\p{N}][\\p{L}\\p{N}'’&:.-]*";
   const P = "(?:\\p{Lu}\\.|\\p{Lu}[\\p{L}'’-]+)";
-  const by = ok([...caption.matchAll(new RegExp(`["“]?(${W}(?:[ ](?:${W}|of|the|and|a|an|in|to|for|with|on|is))*)["”]?,? by (${P}(?: ${P}){0,2})`, 'gu'))].map(m => ({ title: edge(m[1]), detail: edge(m[2]) })));
+  const by = ok([...caption.matchAll(new RegExp(`["“]?(${W}(?:[ ](?:${W}|of|the|and|a|an|in|to|for|with|on|is|be|at|from|as|your|you|who|that|like|not|it|or))*)["”]?,? by (${P}(?: ${P}){0,2})`, 'gu'))].map(m => ({ title: edge(m[1]), detail: edge(m[2]) })));
   if (by.length) return by;
   return ok([...caption.matchAll(/[“"]([^“”"\n]{2,60})[”"]/gu)].map(m => ({ title: edge(tidy(m[1])), detail: '' })));
 }
 /* Turn copied or shared words into form fields. Instagram titles read: Creator on Instagram: "caption". */
 function readShared(text, listId) {
-  const { link, words, failed, user = '', place: tagged = '', song } = openShared(text);
+  let { link, words, failed, user = '', place: tagged = '', song } = openShared(text);
   const ig = words.match(/^\s*(.{1,150}?) on Instagram:\s*["“]?([\s\S]*)/);
   const by = ig ? ig[1].normalize('NFKC').trim() : '';
   const caption = (ig ? ig[2].replace(/["”]\s*$/, '') : words).normalize('NFKC').trim();
+  if (!song) {
+    const said = caption.match(/(?:[🎵🎶]|\b(?:song|music|track|audio)(?: name| credits?)?\s*[:–-])[\s:–-]*([^\n#@🎵🎶]{2,80})/iu)?.[1].replace(/[\p{Extended_Pictographic}\uFE0F]/gu, '').trim();
+    const [, name, singer] = said?.match(/^["“']?(.+?)["”']?(?:\s+(?:by|[-–—|·])\s+(.+))?$/i) || [];
+    if (name && /\p{L}/u.test(name) && !/original (audio|sound)/i.test(name)) song = { title: name, by: singer || '', film: '', hindi: HINDI.test(singer || '') };
+  }
   const all = [by, user, caption, link].join('\n'), list = listId || suggest(all), l = listOf(list);
   const lines = caption.split('\n').map(s => s.replace(/#[\p{L}\p{N}_]+/gu, '').replace(/\s+/g, ' ').trim());
   const first = lines.map(s => s.replace(/\s*📍.*$/u, '')).find(s => /[\p{L}\p{N}]/u.test(s)) || caption.replace(/#/g, '').replace(/\s+/g, ' ').trim();
@@ -460,12 +486,12 @@ function readShared(text, listId) {
   }
   if (l?.areas && (caption || tagged)) {
     const place = placeIn(caption);
-    area = place.many ? areaIn(first) : areaIn(place.spots) || areaIn(caption) || areaIn(tagged);
+    area = place.many ? areaIn(first) : areaIn(place.spots) || areaIn(tagged) || areaIn(caption) || areaIn(user) || areaIn(by);
     if (place.many) names = place.all;
     // A restaurant's own post often leaves its name out, because the account is the name.
     const own = list === 'food' && /\b(we|we're|our|us|reservations?|now open)\b/i.test(caption) && !/food|eat|blog|vlog|explor|travel|bangalore|bengaluru|\bblr\b|guide|diar/i.test(by);
     const what = title;
-    title = place.name || (!place.many && tagged && placeIn('📍' + tagged).name) || (own && !place.many && by) || title;
+    title = place.name || (!place.many && tagged && placeIn('📍' + tagged).name) || (own && !place.many && by) || (list === 'food' && !place.many && spoken(caption)) || title;
     if (list === 'activities' && title !== what) detail = what;
   }
   const note = [by && 'By ' + by, song && `Song: ${song.title}${song.by ? ' · ' + song.by : ''}`, caption !== title && caption].filter(Boolean).join('\n').slice(0, 5000);
@@ -485,6 +511,11 @@ function extraHtml(l, i) {
       <button type="button" class="second" data-do="paste" data-id="map">Paste</button></div>
       <div class="chips"><button type="button" class="chip" data-do="findmap">${svg(UI.search)}Find on Google Maps</button><button type="button" class="chip" data-do="here">${svg(ICONS.pin)}I'm here now</button></div></div>` : ''}
     <label>${esc(l.detail)}<input name="detail" maxlength="300" autocomplete="off" value="${esc(i.detail || '')}"></label>`;
+}
+/* "…at Champaca Bookstore": a capitalised name after at, called or visit, when there is no 📍. */
+function spoken(caption) {
+  const n = caption.match(/\b(?:at|called|named|visit|visited|cafe name\s*:)\s+["“]?((?:The\s+)?\p{Lu}[\p{L}\p{N}'’&]*(?:[ ](?:\p{Lu}[\p{L}\p{N}'’&]*|of|and|&))*)/u)?.[1].replace(/\s+(?:of|and|&)$/, '') || '';
+  return n.length > 2 && !/^(?:the|this|our|my|bangalore|bengaluru|blr|india|home|night|instagram)$/i.test(n) && !(areaIn(n) && n.length <= areaIn(n).length + 2) ? n : '';
 }
 const ticked = () => [...sheet.querySelectorAll('[data-group=types] [aria-pressed=true]')].map(b => b.dataset.value);
 function formArea(f) {
@@ -550,6 +581,7 @@ sheet.addEventListener('close', () => { if (!sheet.open) sheet.innerHTML = ''; }
 
 function settingsSheet() {
   openSheet('Your data', `<div class="stack"><p class="soft">Your lists are stored only on this phone. If you lose the phone, remove the app or clear its data, your lists go too. Save a backup file now and then.</p>
+    <p class="soft">If a saved place has no area, its name is looked up on OpenStreetMap to find it.</p>
     <button class="primary" data-do="backup">Save a backup</button>
     <button class="second" data-do="restore">Restore from a backup</button>
     <h2>Automatic saving</h2>
@@ -599,6 +631,16 @@ function saveShared(text, listId, quiet) {
   const wanted = (got.names.length ? got.names : [got]).map(n => ({ ...base, title: n.title, detail: n.detail || '', area: n.area || got.area || f.area || '' }));
   const linkKey = l => embedOf(l) || l;
   const fresh = wanted.filter(w => !state.items.some(i => linkKey(i.link || i.map) === linkKey(got.link) && (!w.title || wanted.length === 1 || i.title === w.title)));
+  if (!fresh.length && wanted.length === 1) { // shared again with better details: improve the entry if it was never edited
+    const [w] = wanted, same = state.items.filter(i => linkKey(i.link || i.map) === linkKey(got.link)), [i] = same;
+    const song = /^Song: /m, better = got.list && (i.list === got.list || i.list === 'unsorted') && i.updated === i.created && w.title && ((song.test(w.note) && !song.test(i.note)) || (w.area && !i.area));
+    if (same.length === 1 && better) {
+      if (!commit(() => Object.assign(i, w, { area: w.area || i.area }))) return '';
+      const said = `${w.title.slice(0, 40)} updated`;
+      if (!quiet) toast(said);
+      return said;
+    }
+  }
   if (!fresh.length) { if (!quiet) toast('You already saved this one.'); return 'dup'; }
   const ok = commit(() => {
     if (!listOf(id)) state.lists.push(T('unsorted', 'Unsorted', 'star', 7, 'something', 'Detail', 'to sort', 'Done'));
@@ -609,6 +651,45 @@ function saveShared(text, listId, quiet) {
   if (!quiet) $('span', toastEl).textContent = said;
   return said;
 }
+
+/* ---------- Finding the area of a saved place ---------- */
+/* When neither the reel nor its caption says which part of Bangalore a place is in, look its name up on
+   OpenStreetMap (Photon: free, no account). Only the place's name is sent. A name with branches in several areas is left alone. */
+const placeWords = t => new Set((t.normalize('NFKD').toLowerCase().replace(/['’\u0300-\u036f]/g, '').match(/[\p{L}\p{N}]+/gu) || []).filter(w => !/^(the|and|cafe|restaurant|bangalore|bengaluru)$/.test(w)));
+async function lookUpArea(name, food) {
+  const mine = placeWords(name);
+  if (!mine.size || mine.size > 8) return '';
+  const res = await fetch('https://photon.komoot.io/api/?limit=8&lat=12.97&lon=77.59&bbox=77.3,12.7,77.9,13.3&q=' + encodeURIComponent(name.slice(0, 80)));
+  if (!res.ok) throw new Error('lookup');
+  const spots = (await res.json()).features.map(f => f.properties).filter(p => p.name && !/^(highway|place|boundary|landuse|railway)$/.test(p.osm_key) &&
+    (!food || /cafe|restaurant|pub|bar|food|bakery|books|ice_cream|biergarten|confectionery|pastry|coffee|tea|club|deli|hotel|brewery/.test(p.osm_value)))
+    .map(p => ({ words: placeWords(p.name), area: areaIn([p.district, p.locality, p.street].filter(Boolean).join('\n')) || (p.district || '').slice(0, 40) }))
+    .filter(p => p.area && [...mine].every(w => p.words.has(w)));
+  const exact = spots.filter(p => p.words.size === mine.size), areas = new Set((exact.length ? exact : spots).map(p => p.area));
+  return areas.size === 1 ? [...areas][0] : '';
+}
+let looking = false;
+async function fillAreas() {
+  const busy = () => document.hidden || sheet.open || document.activeElement?.matches?.('input');
+  if (looking || !navigator.onLine || busy()) return;
+  looking = true;
+  try {
+    for (const { id } of state.items.filter(i => !i.area && !i.looked && !i.map && ['food', 'activities'].includes(i.list)).slice(0, 10)) {
+      const i = itemOf(id), said = placeIn(i.note);
+      let area = '';
+      for (const name of new Set([said.many ? '' : said.spots.split('\n')[0], i.title])) {
+        if (!name || area) continue;
+        area = await lookUpArea(name, i.list === 'food');
+        await new Promise(r => setTimeout(r, 1200)); // be gentle with a free service
+      }
+      const now = itemOf(id);
+      if (!now || now.area) continue;
+      if (busy()) break;
+      if (commit(() => { now.looked = true; now.area = area; }) && area) toast(`${now.title.slice(0, 40)} is in ${area}`);
+    }
+  } catch { /* offline or busy: tried again next time */ } finally { looking = false; }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) fillAreas(); });
 
 /* ---------- Private inbox (optional) ---------- */
 /* The iPhone Shortcut puts each shared reel's public page in this private repository. Wishbox collects it,
@@ -776,7 +857,7 @@ document.addEventListener('submit', e => {
     const quick = $('.quick input', app);
     if (quick && !id) quick.value = '';
     const several = picks.map(n => newItem({ ...data, title: n.title, detail: n.detail || data.detail, area: n.area || data.area }));
-    const ok = commit(() => several.length ? state.items.push(...several) : id ? Object.assign(itemOf(id), data, { updated: Date.now() }) : state.items.push(newItem(data)), id ? 'Saved' : `${several.length ? several.length + ' saved' : 'Saved'} to ${listOf(list).name}`);
+    const ok = commit(() => several.length ? state.items.push(...several) : id ? Object.assign(itemOf(id), data, { updated: Date.now(), looked: itemOf(id).looked && itemOf(id).title === data.title }) : state.items.push(newItem(data)), id ? 'Saved' : `${several.length ? several.length + ' saved' : 'Saved'} to ${listOf(list).name}`);
     if (ok) sheet.close(); else err('Could not save. Your phone storage may be full.');
   } else if (f.dataset.form === 'list') {
     const name = val('name');
@@ -808,8 +889,23 @@ function resort() {
     for (const [i, to] of moves) { i.list = to; i.types = typesIn(listOf(to), [i.title, i.note].join('\n')); if (listOf(to).areas) i.area ||= areaIn(i.note); }
   }, moves.length === 1 ? `Moved to ${listOf(moves[0][1]).name}` : `${moves.length} moved out of Unsorted`);
 }
+/* Once: a reel that was saved as one entry although it names several books, movies or songs becomes separate entries. */
+function splitOld() {
+  if (localStorage.getItem('wishbox.split')) return;
+  const made = [], gone = new Set();
+  for (const i of state.items) {
+    if (!NAMED.includes(i.list) || i.done || i.updated !== i.created || !i.link || !i.note || state.items.filter(x => x.link === i.link).length > 1) continue;
+    const names = titlesIn(i.note.replace(/^By .*\n?/, ''));
+    if (names.length < 2) continue;
+    gone.add(i.id);
+    made.push(...names.map(n => ({ ...i, id: uid(), title: n.title, detail: n.detail })));
+  }
+  if (made.length && !commit(() => { state.items = [...state.items.filter(i => !gone.has(i.id)), ...made]; }, `${made.length} titles saved separately`)) return;
+  localStorage.setItem('wishbox.split', '1');
+}
 resort();
-collect();
+splitOld();
+collect().then(fillAreas);
 navigator.storage?.persist?.(); // ask the phone not to clear this data
 /* Pick up a new version by itself, but never while something is being typed or collected. */
 let stale = false;
