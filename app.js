@@ -99,7 +99,7 @@ const IDEAS = [
 // Words that point to a list. The list with the most different matches wins, and ties go to the earlier one.
 const HINTS = [
   ['food', /zomato|swiggy|caf[eé]|restaurant|coffee|matcha|cappuccino|brunch|bakery|food|cuisine|cocktails?|eatery|\bmenu\b|\bdishes\b|dining|biryani|dosa|pizza|dessert|\breservations?\b|\bdrinks?\b|\bdrinking\b|\bpub\b|brewery/gi],
-  ['dance', /dance|dancing|choreo|hook ?step|kathak|bharat ?a?natyam|semi.?classical|\bsteps\b/gi],
+  ['dance', /dance|dancing|choreo|hook ?step|kathak|bharat ?a?natyam|semi.?classical|\bsteps\b|\b(?:the|my|these|those|smooth) moves\b|\bgrooves?\b|\bgrooving\b|\bthumkas?\b|garba|bhangra|dandiya|lavani|\bsalsa\b|bachata|hip.?hop|\bballet\b/gi],
   ['songs', /karaoke|\bsing(?:ing|er)?\b|\bvocals?\b|\blyrics\b|\bsongs?\b|\bcover song\b|\briyaa?z\b|\braag\b/gi],
   ['podcasts', /podcast|spotify\.com\/(?:episode|show)|\bepisode\b/gi],
   ['recipes', /\brecipes?\b|\bingredients\b|\btbsp\b|\btsp\b/gi],
@@ -586,17 +586,17 @@ async function collect(tell) {
   collecting = true;
   const saved = [];
   try {
-    const files = (await inbox('/contents/')).filter(f => f.type === 'file' && /^[\w-]+\.txt$/.test(f.name));
+    const files = (await inbox('/contents/')).filter(f => f.type === 'file' && /\.txt$/i.test(f.name));
     for (const f of files) {
-      const page = await inbox('/contents/' + f.name, {}, 'text');
-      const sent = await inbox(`/commits?per_page=1&path=${f.name}`);
+      const page = await inbox('/contents/' + encodeURIComponent(f.name), {}, 'text');
+      const sent = await inbox(`/commits?per_page=1&path=${encodeURIComponent(f.name)}`);
       const link = splitLink(sent[0]?.commit.message || '').link || openShared(page).link;
       if (link) {
         const said = saveShared(link + '\n' + page, '', true);
         if (!said) break; // could not be saved here, so leave it in the inbox
         if (said !== 'dup') saved.push(said);
       }
-      await inbox('/contents/' + f.name, { method: 'DELETE', body: JSON.stringify({ message: 'Collected', sha: f.sha }) });
+      await inbox('/contents/' + encodeURIComponent(f.name), { method: 'DELETE', body: JSON.stringify({ message: 'Collected', sha: f.sha }) });
     }
     if (tell && !saved.length) toast('Connected. Nothing new in your inbox.');
   } catch (e) {
