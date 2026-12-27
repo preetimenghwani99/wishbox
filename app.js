@@ -1,5 +1,6 @@
 'use strict';
-/* Wishbox: everything is kept in this phone's own storage. Nothing is sent anywhere. */
+/* Wishbox: lists are kept in this phone's own storage and are never sent anywhere.
+   If automatic saving is turned on, the app also collects shared reels from the owner's private GitHub inbox. */
 
 const KEY = 'wishbox.v1', OLD_KEY = 'someday.v1'; // the app was first called Someday
 const COLORS = [ // [tile, ink]
@@ -507,9 +508,16 @@ function watchSheet(i) {
 sheet.addEventListener('close', () => { if (!sheet.open) sheet.innerHTML = ''; }); // also stops a playing reel
 
 function settingsSheet() {
-  openSheet('Your data', `<div class="stack"><p class="soft">Everything is stored only on this phone. If you lose the phone, remove the app or clear its data, your lists go too. Save a backup file now and then.</p>
+  openSheet('Your data', `<div class="stack"><p class="soft">Your lists are stored only on this phone. If you lose the phone, remove the app or clear its data, your lists go too. Save a backup file now and then.</p>
     <button class="primary" data-do="backup">Save a backup</button>
     <button class="second" data-do="restore">Restore from a backup</button>
+    <h2>Automatic saving</h2>
+    ${localStorage.getItem(INBOX_KEY) ? `<p class="soft">On. Reels you share with the Shortcut are collected from your private inbox when you open Wishbox.</p>
+      <button class="second" data-do="checkinbox">Check inbox now</button><button class="danger" data-do="disconnect">Turn off</button>`
+    : `<p class="soft">Share a reel with your Shortcut and it is sorted and saved the next time you open Wishbox.</p>
+      <form data-form="key"><label>GitHub access key<input name="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Starts with github_pat_"></label>
+      <p class="error" role="alert"></p><button class="second">Turn on</button></form>
+      <a class="plain" href="${NEW_KEY}" target="_blank" rel="noopener noreferrer">Make an access key</a>`}
     <input type="file" id="file" accept=".json,application/json" hidden></div>`);
   $('#file').onchange = e => e.target.files[0] && restore(e.target.files[0]);
 }
@@ -542,6 +550,65 @@ async function restore(file) {
   }, 'Backup restored');
 }
 
+/* Sort and save a shared reel without asking anything. Undo, or tapping the entry, fixes a wrong guess. */
+function saveShared(text, listId, quiet) {
+  const got = readShared(text, listId), f = filters[listId] || {}, id = got.list || 'unsorted';
+  const map = isMap(got.link) && listOf(id)?.areas;
+  const base = { list: id, link: map ? '' : got.link, map: map ? got.link : '', note: got.note, types: [...new Set([...(f.type ? [f.type] : []), ...got.types])] };
+  const wanted = (got.names.length ? got.names : [got]).map(n => ({ ...base, title: n.title, detail: n.detail || '', area: n.area || got.area || f.area || '' }));
+  const linkKey = l => embedOf(l) || l;
+  const fresh = wanted.filter(w => !state.items.some(i => linkKey(i.link || i.map) === linkKey(got.link) && (!w.title || wanted.length === 1 || i.title === w.title)));
+  if (!fresh.length) { if (!quiet) toast('You already saved this one.'); return 'dup'; }
+  const ok = commit(() => {
+    if (!listOf(id)) state.lists.push(T('unsorted', 'Unsorted', 'star', 7, 'something', 'Detail', 'to sort', 'Done'));
+    fresh.forEach(w => state.items.push(newItem({ ...w, title: w.title || (map ? 'Place from Google Maps' : autoName(got.link, id, w.types)) })));
+  }, quiet ? '' : 'Saved');
+  if (!ok) return '';
+  const said = `${fresh.length > 1 ? fresh.length + ' saved' : state.items.at(-1).title.slice(0, 40) + ' saved'} to ${listOf(id).name}`;
+  if (!quiet) $('span', toastEl).textContent = said;
+  return said;
+}
+
+/* ---------- Private inbox (optional) ---------- */
+/* The iPhone Shortcut puts each shared reel's public page in this private repository. Wishbox collects it,
+   saves it here, then removes it. The access key stays on this phone and is left out of backups. */
+const INBOX = 'https://api.github.com/repos/preetimenghwani99/wishbox-inbox', INBOX_KEY = 'wishbox.inboxkey';
+const NEW_KEY = 'https://github.com/settings/personal-access-tokens/new?name=Wishbox&description=Lets+Wishbox+collect+shared+reels&expires_in=365&contents=write';
+async function inbox(path, options = {}, type = 'json') {
+  const res = await fetch(INBOX + path, { cache: 'no-store', ...options, headers: {
+    Authorization: 'Bearer ' + localStorage.getItem(INBOX_KEY), Accept: `application/vnd.github.${type === 'text' ? 'raw+' : ''}json` } });
+  if (!res.ok) throw Object.assign(new Error('inbox'), { status: res.status });
+  return res[type]();
+}
+let collecting = false;
+async function collect(tell) {
+  if (collecting || !localStorage.getItem(INBOX_KEY) || !navigator.onLine) return;
+  collecting = true;
+  const saved = [];
+  try {
+    const files = (await inbox('/contents/')).filter(f => f.type === 'file' && /^[\w-]+\.txt$/.test(f.name));
+    for (const f of files) {
+      const page = await inbox('/contents/' + f.name, {}, 'text');
+      const sent = await inbox(`/commits?per_page=1&path=${f.name}`);
+      const link = splitLink(sent[0]?.commit.message || '').link || openShared(page).link;
+      if (link) {
+        const said = saveShared(link + '\n' + page, '', true);
+        if (!said) break; // could not be saved here, so leave it in the inbox
+        if (said !== 'dup') saved.push(said);
+      }
+      await inbox('/contents/' + f.name, { method: 'DELETE', body: JSON.stringify({ message: 'Collected', sha: f.sha }) });
+    }
+    if (tell && !saved.length) toast('Connected. Nothing new in your inbox.');
+  } catch (e) {
+    if (e.status === 401) toast('Your access key has stopped working. Open "..." to add a new one.');
+    else if (e.status === 403 || e.status === 404) toast('That key cannot open your inbox. Check it was made for wishbox-inbox.');
+    else if (tell) toast('Could not reach your inbox. Try again in a moment.');
+  } finally { collecting = false; }
+  if (saved.length) toast(saved.length === 1 ? saved[0] : `${saved.length} shared reels sorted and saved`);
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) collect(); });
+window.addEventListener('online', () => collect());
+
 /* ---------- Actions ---------- */
 let cameFromHome = false;
 const actions = {
@@ -553,15 +620,11 @@ const actions = {
   pastenew: async id => {
     let text = '';
     try { text = await navigator.clipboard.readText(); } catch { /* the form still opens */ }
-    const { failed, ...got } = readShared(text, id), { link, list } = got, f = filters[id] || {};
-    const preset = { types: [...new Set([...(f.type ? [f.type] : []), ...got.types])], area: got.area || f.area || '' };
-    if (!link) {
-      itemSheet({ list: id, ...preset });
+    if (!openShared(text).link) {
+      itemSheet({ list: id });
       return err('No link was pasted. Copy one first, or press and hold in the Link box and choose Paste.');
     }
-    const map = isMap(link) && listOf(list)?.areas;
-    itemSheet({ ...got, ...preset, link: map ? '' : link, map: map ? link : '' }, true);
-    if (failed) err('Instagram did not share the details of this one, so add the name yourself.');
+    saveShared(text, id);
   },
   type: (id, btn) => { filters[id].type = btn.dataset.value; render(); },
   asone: () => { found = []; $('#found').remove(); $('#namebox').hidden = false; },
@@ -586,6 +649,8 @@ const actions = {
   newlist: () => listSheet(),
   editlist: id => listSheet(listOf(id)),
   settings: settingsSheet,
+  checkinbox: () => { sheet.close(); collect(true); },
+  disconnect: () => { localStorage.removeItem(INBOX_KEY); sheet.close(); toast('Automatic saving is off.'); },
   backup, restore: () => $('#file').click(),
   pick: (id, btn) => pickSheet(id, btn.dataset.not),
   press: (_, btn) => {
@@ -640,7 +705,12 @@ const newItem = f => ({ id: uid(), types: [], area: '', map: '', detail: '', not
 document.addEventListener('submit', e => {
   e.preventDefault();
   const f = e.target, id = f.dataset.id, val = n => f.elements[n].value.trim();
-  if (f.dataset.form === 'quick') {
+  if (f.dataset.form === 'key') {
+    if (!/^github_pat_\w{20,}$/.test(val('key'))) return err('That does not look like a GitHub access key. It starts with github_pat_');
+    localStorage.setItem(INBOX_KEY, val('key'));
+    sheet.close();
+    collect(true);
+  } else if (f.dataset.form === 'quick') {
     const { title, link } = splitLink(val('title'));
     if (!title && !link) return;
     const typed = f.elements.title.value, now = filters[id], l = listOf(id), map = l.areas && isMap(link);
@@ -687,7 +757,8 @@ if (location.search) history.replaceState(null, '', location.pathname);
 render();
 if (words) {
   // Arrived from another app's Share menu (for example Instagram).
-  itemSheet(readShared(words), true);
+  if (openShared(words).link) saveShared(words); else itemSheet(readShared(words), true);
 }
+collect();
 navigator.storage?.persist?.(); // ask the phone not to clear this data
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');

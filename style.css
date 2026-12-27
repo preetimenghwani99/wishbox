@@ -154,3 +154,5 @@ label select { margin-top: 6px; font-size: 16px; font-weight: 400; }
 .quick .ghost { background: none; border: 1.5px solid var(--line); color: var(--text); }
 .reel { width: 100%; height: min(68dvh, 640px); border: 0; border-radius: 16px; background: #fff; }
 .plain { min-height: 44px; padding: 0 4px; color: var(--soft); text-decoration: underline; }
+a.plain { display: flex; align-items: center; }
+.stack h2 { margin-top: 10px; font-size: 19px; }
