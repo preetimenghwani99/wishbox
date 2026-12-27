@@ -24,6 +24,7 @@ const ICONS = {
   bag: '<path d="M5 8h14l1 12.500H4zM8.500 10.500V7a3.500 3.500 0 0 1 7 0v3.500"/>',
   quote: '<path d="M4 5h16v11h-8l-4.500 4v-4H4zM8 9h8M8 12h5"/>',
   heart: '<path d="M12 20C6 15.500 3.500 12.500 3.500 9A4.500 4.500 0 0 1 12 7a4.500 4.500 0 0 1 8.500 2c0 3.500-2.500 6.500-8.500 11z"/>',
+  tent: '<path d="M12 5L3 20h18zM12 5l-1.500-2M12 5l1.500-2M12 12l-4 8M12 12l4 8"/>',
   star: '<path d="M12 3.500l2.600 5.400 5.900.8-4.300 4.100 1 5.900-5.200-2.800-5.200 2.800 1-5.900L3.500 9.700l5.900-.8z"/>',
 };
 /* Big filled pictures for the tiles, drawn on a 120 x 100 canvas. K is the tile's own dark ink. */
@@ -61,6 +62,8 @@ const ART = {
   bag: `<path d="M42 40V26a18 18 0 0 1 36 0v14" fill="none" stroke="${K}" stroke-width="6"/><path d="M20 32h80l8 64H12z" fill="#D4537E"/><path d="M60 80C42 68 40 60 43 55s12-5 17 3c5-8 14-8 17-3s1 13-17 25z" fill="${W}"/>`,
   quote: `<path d="M8 14h104v58H56L34 94V72H8z" fill="${W}"/><path d="M34 54V42c0-8 4-13 12-14v7c-4 1-5 3-5 7h6v12zM66 54V42c0-8 4-13 12-14v7c-4 1-5 3-5 7h6v12z" fill="#534AB7"/>`,
   heart: `<path d="M60 95C22 68 12 52 14 33 17 8 48 4 60 28 72 4 103 8 106 33c2 19-8 35-46 62z" fill="#D4537E"/><path d="M29 36c1-9 7-13 14-13" fill="none" stroke="${W}" stroke-width="5"/>`,
+  tent: `<circle cx="97" cy="19" r="13" fill="#FAC775"/><path d="M4 90L38 22l22 40 14-20 42 48z" fill="#0F6E56"/><path d="M38 22l-13 26 8-4 6 6 6-6 7 4z" fill="${W}"/>
+    <path d="M57 38l6 8M69 38l-6 8" stroke="${K}" stroke-width="4"/><path d="M63 44L26 94h74z" fill="#D85A30"/><path d="M63 44L46 94h34z" fill="#FAC775"/><path d="M63 60L52 94h22z" fill="${K}"/><path d="M8 95h104" stroke="${K}" stroke-width="5"/>`,
   star: `<path d="M60 5l14 30 33 4-24 23 6 33-29-16-29 16 6-33L13 39l33-4z" fill="#FAC775" stroke="${K}" stroke-width="5"/>`,
 };
 const art = k => `<svg class="art" viewBox="0 0 120 100" preserveAspectRatio="xMaxYMax meet" aria-hidden="true">${ART[k]}</svg>`;
@@ -86,6 +89,8 @@ const START = [
     ['Bollywood', 'Old classics', 'Ghazals and Sufi', 'Classical', 'Duets', 'English', 'Regional']),
   T('dance', 'Dance moves', 'dance', 6, 'a dance move', 'Song', 'to learn', 'Learned',
     ['Semi-classical', 'Bollywood', 'Contemporary', 'Classical', 'Hip-hop', 'Folk', 'Salsa']),
+  T('activities', 'Activities to do', 'tent', 1, 'an activity', 'What or when', 'to do', 'Done',
+    ['Workshops', 'Arts and crafts', 'Outdoors', 'Adventure', 'Sports', 'Games', 'Shows and events', 'Day trips'], true),
 ];
 const IDEAS = [
   T('shows', 'Shows', 'tv', 7, 'a show', 'Where to watch', 'to watch', 'Watched'),
@@ -96,10 +101,12 @@ const IDEAS = [
   T('wishlist', 'Wishlist', 'bag', 0, 'something you want', 'Price or shop', 'to buy', 'Bought'),
   T('quotes', 'Quotes', 'quote', 3, 'a quote', 'Who said it', 'saved', 'Done'),
 ];
+const ACTIVITY = /things\s*to\s*do|\bactivit(?:y|ies)\b|\bworkshops?\b|pottery|\bpainting\b|paint (?:and|&|n) sip|\btufting\b|candle.?making|(?<!star )\btrek(?:s|king)?\b|\bhik(?:e|es|ing)\b|kayak|\brafting\b|\bcamp(?:ing|site)\b|zip.?lin(?:e|ing)|rock climbing|\bbouldering\b|go.?kart|paintball|laser tag|\bbowling\b|escape room|board ?games?|\barcade\b|trampoline|pickleball|badminton|\barchery\b|ice.?skating|scuba|snorkel|paraglid|skydiv|horse.?riding|stand.?up comedy|open mic|\bmuseum\b|\bexhibitions?\b|flea market|day trip|weekend getaway/gi;
 // Words that point to a list. The list with the most different matches wins, and ties go to the earlier one.
 const HINTS = [
   ['food', /zomato|swiggy|caf[eé]|restaurant|coffee|matcha|cappuccino|brunch|bakery|food|cuisine|cocktails?|eatery|\bmenu\b|\bdishes\b|dining|biryani|dosa|pizza|dessert|\breservations?\b|\bdrinks?\b|\bdrinking\b|\bpub\b|brewery/gi],
   ['dance', /dance|dancing|choreo|hook ?step|kathak|bharat ?a?natyam|semi.?classical|\bsteps\b|\b(?:the|my|these|those|smooth) moves\b|\bgrooves?\b|\bgrooving\b|\bthumkas?\b|garba|bhangra|dandiya|lavani|\bsalsa\b|bachata|hip.?hop|\bballet\b/gi],
+  ['activities', ACTIVITY],
   ['songs', /karaoke|\bsing(?:ing|er)?\b|\bvocals?\b|\blyrics\b|\bsongs?\b|\bcover song\b|\briyaa?z\b|\braag\b/gi],
   ['podcasts', /podcast|spotify\.com\/(?:episode|show)|\bepisode\b/gi],
   ['recipes', /\brecipes?\b|\bingredients\b|\btbsp\b|\btsp\b/gi],
@@ -119,6 +126,9 @@ const TYPE_WORDS = {
   'Ghazals and Sufi': /ghazal|sufi|qawwali/i, 'Old classics': /old song|retro|kishore kumar|lata mangeshkar|\brafi\b/i, 'Duets': /duet/i, 'Regional': /tamil|telugu|kannada|malayalam|marathi|punjabi/i,
   'Feel-good': /feel.?good|heart.?warming|comfort (?:movie|film|watch)/i, 'Romance': /romantic|rom.?com|love story/i, 'Comedy': /comedies|funny|hilarious/i,
   'Thriller and mystery': /thriller|myster(?:y|ies)|suspense|whodunit/i, 'Sci-fi and fantasy': /sci.?fi|fantasy/i, 'True stories and documentaries': /true story|documentar|biopic/i,
+  'Arts and crafts': /pottery|painting|paint (?:and|&|n) sip|tufting|candle.?making|\bcrafts?\b/i, 'Outdoors': /\btrek|\bhik(?:e|es|ing)\b|\bcamp(?:ing|site)\b|\blakes?\b|\bnature\b/i,
+  'Adventure': /kayak|rafting|zip.?lin|rock climbing|bouldering|scuba|paraglid|skydiv|go.?kart/i, 'Sports': /pickleball|badminton|archery|skating|\bcricket\b|\bfootball\b|\btennis\b|horse.?riding/i,
+  'Games': /bowling|escape room|board ?game|arcade|laser tag|paintball|trampoline/i, 'Shows and events': /stand.?up comedy|open mic|museum|exhibition|flea market|\bevents?\b/i, 'Day trips': /weekend getaway/i,
   'Psychology': /psycholog|mindset|habits/i, 'Audiobooks': /audible/i,
 };
 const AREA_ALSO = { 'HSR Layout': ['HSR'], 'BTM Layout': ['BTM'], 'Malleshwaram': ['Malleswaram'], 'Ulsoor': ['Halasuru'], 'Koramangala': ['Kormangala'], 'Sarjapur Road': ['Sarjapur', 'Sarjapura'], 'Electronic City': ['Ecity', 'E-city'], 'JP Nagar': ['J P Nagar', 'J.P. Nagar'], 'MG Road': ['M G Road', 'M.G. Road'], 'Marathahalli': ['Marathalli'] };
@@ -157,16 +167,22 @@ function clean(d) {
     types: strs(i.types, 40), area: str(i.area, 60), map: safeLink(i.map),
     link: safeLink(i.link), done: !!i.done, created: +i.created || 0, updated: +i.updated || 0,
   }));
-  return { v: d.v === 2 ? 2 : 1, lists, items };
+  return { v: [2, 3].includes(d.v) ? d.v : 1, lists, items };
 }
-const fresh = () => ({ v: 2, lists: START.map(l => ({ ...l })), items: [] });
-function upgrade(d) { // version 2 added Songs to sing: give it once to people who already have lists
+const fresh = () => ({ v: 3, lists: START.map(l => ({ ...l })), items: [] });
+/* The Unsorted list is only there while something is in it. */
+const tidyLists = d => { d.lists = d.lists.filter(l => l.id !== 'unsorted' || l.name !== 'Unsorted' || d.items.some(i => i.list === 'unsorted')); return d; };
+function upgrade(d) { // new lists are given once to people who already have lists: version 2 Songs to sing, version 3 Activities to do
   if (d.v < 2 && !d.lists.some(l => l.id === 'songs')) {
     const at = d.lists.findIndex(l => l.id === 'dance');
     d.lists.splice(at < 0 ? d.lists.length : at, 0, { ...START.find(l => l.id === 'songs') });
   }
-  d.v = 2;
-  return d;
+  if (d.v < 3 && !d.lists.some(l => l.id === 'activities' || /activit/i.test(l.name))) {
+    const at = d.lists.findIndex(l => l.id === 'unsorted');
+    d.lists.splice(at < 0 ? d.lists.length : at, 0, { ...START.find(l => l.id === 'activities') });
+  }
+  d.v = 3;
+  return tidyLists(d);
 }
 function load() {
   const raw = localStorage.getItem(KEY) ?? localStorage.getItem(OLD_KEY);
@@ -181,6 +197,7 @@ let state = load();
 function commit(change, message) {
   const before = JSON.stringify(state);
   change();
+  tidyLists(state);
   try { localStorage.setItem(KEY, JSON.stringify(state)); }
   catch {
     state = JSON.parse(before);
@@ -385,7 +402,7 @@ function suggest(text) {
     const site = text.match(/https?:\/\/\S*?(goodreads|imdb|letterboxd|spotify|zomato|swiggy)/i)?.[1].toLowerCase();
     if (n && site && re.source.includes(site)) n += 5;
     if (id === 'food') n += typesIn(listOf(id), text).length; // dish names count too
-    if (id === 'food') n += isMap(splitLink(text).link) ? 9 : /📍/u.test(text) && areaIn(text) ? 1 : 0;
+    if (id === 'food') n += isMap(splitLink(text).link) ? 9 : /📍/u.test(text) && areaIn(text) && text.search(ACTIVITY) < 0 ? 1 : 0;
     if (n && (!best || n > best.n)) best = { id, n };
   }
   return best?.id;
@@ -446,8 +463,10 @@ function readShared(text, listId) {
     area = place.many ? areaIn(first) : areaIn(place.spots) || areaIn(caption) || areaIn(tagged);
     if (place.many) names = place.all;
     // A restaurant's own post often leaves its name out, because the account is the name.
-    const own = /\b(we|we're|our|us|reservations?|now open)\b/i.test(caption) && !/food|eat|blog|vlog|explor|travel|bangalore|bengaluru|\bblr\b|guide|diar/i.test(by);
+    const own = list === 'food' && /\b(we|we're|our|us|reservations?|now open)\b/i.test(caption) && !/food|eat|blog|vlog|explor|travel|bangalore|bengaluru|\bblr\b|guide|diar/i.test(by);
+    const what = title;
     title = place.name || (!place.many && tagged && placeIn('📍' + tagged).name) || (own && !place.many && by) || title;
+    if (list === 'activities' && title !== what) detail = what;
   }
   const note = [by && 'By ' + by, song && `Song: ${song.title}${song.by ? ' · ' + song.by : ''}`, caption !== title && caption].filter(Boolean).join('\n').slice(0, 5000);
   return { link, list, title: title.slice(0, 300), detail, names: names.length > 1 ? names : [], note, area, types: l ? [...new Set([...(caption ? typesIn(l, all) : []), ...(song?.hindi && ['dance', 'songs'].includes(list) && l.types.includes('Bollywood') ? ['Bollywood'] : [])])] : [], failed };
@@ -485,7 +504,7 @@ function itemSheet(i, shared) {
     ${i.names?.length ? `<div id="found"><div class="label">Found in this reel (tap to leave one out)</div><div class="chips" data-group="names" style="--c:var(--go);--ink:var(--go-ink)">${i.names.map((n, k) =>
       `<button type="button" class="chip" data-do="tick" data-value="${k}" aria-pressed="true">${esc([n.title, n.detail || n.area].filter(Boolean).join(' · '))}</button>`).join('')}</div>
       <button type="button" class="plain" data-do="asone">Save as one entry instead</button></div>` : ''}
-    <label id="namebox" ${i.names?.length ? 'hidden' : ''}>Name<input name="title" maxlength="300" autocomplete="off" placeholder="${shared ? 'Optional, e.g. the step or cafe name' : 'What is it?'}" value="${esc(i.title || '')}"></label>
+    <label id="namebox" ${i.names?.length ? 'hidden' : ''}>Name<input name="title" maxlength="300" autocomplete="off" placeholder="${shared ? 'Optional, e.g. the step or place name' : 'What is it?'}" value="${esc(i.title || '')}"></label>
     <div><label for="link">Link</label><div class="with-btn"><input id="link" name="link" inputmode="url" autocapitalize="off" autocomplete="off" placeholder="Paste an Instagram or web link" value="${esc(i.link || '')}">
       <button type="button" class="second" data-do="paste" data-id="link">Paste</button></div></div>
     <div class="stack" id="extra">${extraHtml(l, i)}</div>
@@ -787,10 +806,19 @@ function resort() {
   if (!moves.length) return;
   commit(() => {
     for (const [i, to] of moves) { i.list = to; i.types = typesIn(listOf(to), [i.title, i.note].join('\n')); if (listOf(to).areas) i.area ||= areaIn(i.note); }
-    if (!state.items.some(i => i.list === 'unsorted')) state.lists = state.lists.filter(l => l.id !== 'unsorted');
   }, moves.length === 1 ? `Moved to ${listOf(moves[0][1]).name}` : `${moves.length} moved out of Unsorted`);
 }
 resort();
 collect();
 navigator.storage?.persist?.(); // ask the phone not to clear this data
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+/* Pick up a new version by itself, but never while something is being typed or collected. */
+let stale = false;
+const refresh = () => { if (stale && !collecting && !sheet.open && !$('.quick input', app)?.value) location.reload(); };
+if ('serviceWorker' in navigator) {
+  let had = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { stale ||= had; had = true; refresh(); });
+  navigator.serviceWorker.register('sw.js').then(reg => document.addEventListener('visibilitychange', () => {
+    refresh();
+    if (!document.hidden) reg.update().catch(() => {});
+  })).catch(() => {});
+}
