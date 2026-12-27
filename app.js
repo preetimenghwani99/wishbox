@@ -1,7 +1,7 @@
 'use strict';
-/* Someday: everything is kept in this phone's own storage. Nothing is sent anywhere. */
+/* Wishbox: everything is kept in this phone's own storage. Nothing is sent anywhere. */
 
-const KEY = 'someday.v1';
+const KEY = 'wishbox.v1', OLD_KEY = 'someday.v1'; // the app was first called Someday
 const COLORS = [ // [tile, ink]
   ['#F0997B', '#4A1B0C'], ['#5DCAA5', '#04342C'], ['#FAC775', '#412402'], ['#AFA9EC', '#26215C'],
   ['#85B7EB', '#042C53'], ['#ED93B1', '#4B1528'], ['#C0DD97', '#173404'], ['#F5C4B3', '#4A1B0C'],
@@ -13,6 +13,7 @@ const ICONS = {
   mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/>',
   film: '<path d="M4 10h16v9.500H4zM4 10l-.6-3.500L18.800 3.500l.7 3.400L4 10M8.500 5.500l2.300 3.100M13.500 4.500l2.300 3.100"/>',
   music: '<circle cx="7" cy="17.500" r="2.800"/><circle cx="17" cy="15.500" r="2.800"/><path d="M9.800 17.500V6l10-2v11.500"/>',
+  sing: '<circle cx="15.500" cy="8.500" r="4.500"/><path d="M11.500 10.500L4 19.500l1 1 9-7.500M12 5.500l6.500 6.500"/>',
   dance: '<circle cx="13.500" cy="4.500" r="2"/><path d="M5 7l4.500 2.500L13 9l3.500 2.500L20 9M13 9l-1.500 5.500 4 2.500-.5 4.500M11.500 14.500L10 18l-4 2"/>',
   tv: '<rect x="3.500" y="7" width="17" height="12" rx="2"/><path d="M8.500 3l3.500 4 3.500-4"/>',
   pot: '<path d="M5 10h14v6a3.500 3.500 0 0 1-3.500 3.500h-7A3.500 3.500 0 0 1 5 16zM2.500 12H5M19 12h2.500M4 7h16M12 7V4.500"/>',
@@ -24,10 +25,50 @@ const ICONS = {
   heart: '<path d="M12 20C6 15.500 3.500 12.500 3.500 9A4.500 4.500 0 0 1 12 7a4.500 4.500 0 0 1 8.500 2c0 3.500-2.500 6.500-8.500 11z"/>',
   star: '<path d="M12 3.500l2.600 5.400 5.900.8-4.300 4.100 1 5.900-5.200-2.800-5.200 2.800 1-5.900L3.500 9.700l5.900-.8z"/>',
 };
+/* Big filled pictures for the tiles, drawn on a 120 x 100 canvas. K is the tile's own dark ink. */
+const K = 'var(--ink)', W = '#FFF8EF';
+const flat = (x, y, w, h, c) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4" fill="${c}"/><path d="M${x + w} ${y + 4}h-15a${h / 2 - 4} ${h / 2 - 4} 0 0 0 0 ${h - 8}h15z" fill="${W}"/><path d="M${x + 12} ${y}v${h}M${x + 18} ${y}v${h}" stroke="${W}" stroke-width="2" opacity=".6"/>`;
+const ART = {
+  book: flat(6, 76, 108, 20, '#712B13') + flat(16, 56, 94, 20, '#0F6E56') + flat(4, 37, 96, 19, '#FAC775') + flat(18, 18, 84, 19, '#534AB7')
+    + '<path d="M58 37h11v25l-5.500-5-5.500 5z" fill="#D4537E"/>',
+  cup: `<path d="M12 8v18M19 8v18M26 8v18M12 25c0 9 14 9 14 0M19 30v64" fill="none" stroke="${K}" stroke-width="4"/>
+    <path d="M98 50h6a11 11 0 0 1 0 22H94" fill="none" stroke="${W}" stroke-width="7"/><path d="M42 42h58v20a26 26 0 0 1-26 26h-6a26 26 0 0 1-26-26z" fill="${W}"/>
+    <ellipse cx="71" cy="42" rx="29" ry="7" fill="#712B13"/><path d="M71 46c-7-3-8-7-4-7 2 0 4 2 4 2s2-2 4-2c4 0 3 4-4 7z" fill="#FAC775"/>
+    <rect x="36" y="89" width="70" height="7" rx="3.500" fill="#D85A30"/><path d="M60 28c-5-6 5-9 0-16M72 26c-5-7 5-11 0-19M84 28c-5-6 5-9 0-16" fill="none" stroke="${K}" stroke-width="3.500"/>`,
+  mic: `<path d="M20 28c-9 12-9 26 0 38M100 28c9 12 9 26 0 38" fill="none" stroke="${W}" stroke-width="5"/><path d="M32 36c-4 7-4 15 0 22M88 36c4 7 4 15 0 22" fill="none" stroke="${W}" stroke-width="5"/>
+    <path d="M36 44a24 24 0 0 0 48 0M60 68v22" fill="none" stroke="${K}" stroke-width="6"/><rect x="38" y="88" width="44" height="8" rx="4" fill="${K}"/>
+    <rect x="43" y="4" width="34" height="56" rx="17" fill="#D4537E"/><path d="M43 34h34v9a17 17 0 0 1-34 0z" fill="#712B13"/><path d="M52 16h16M52 25h16" stroke="${W}" stroke-width="3.500"/>`,
+  film: `<rect x="4" y="46" width="74" height="50" rx="6" fill="${K}"/><path d="M14 62h42M14 73h52M14 84h30" stroke="${W}" stroke-width="3.500" opacity=".75"/>
+    <g transform="rotate(-13 6 44)"><rect x="4" y="29" width="74" height="15" rx="3" fill="${W}"/><path d="M14 29h11l-8 15H6zM37 29h11l-8 15H29zM60 29h11l-8 15H52z" fill="${K}"/></g>
+    <g fill="#FAEEDA"><circle cx="78" cy="51" r="9"/><circle cx="91" cy="44" r="10"/><circle cx="105" cy="51" r="9"/><circle cx="98" cy="54" r="9"/><circle cx="85" cy="55" r="8"/></g><circle cx="90" cy="45" r="3" fill="#FAC775"/><circle cx="104" cy="52" r="3" fill="#FAC775"/>
+    <path d="M69 56h46l-6 40H75z" fill="${W}"/><path d="M69 56h9l2.500 40H75zM87.500 56h9l-1 40h-7zM106 56h9l-6 40h-5.500z" fill="#D85A30"/>`,
+  sing: `<g transform="rotate(38 60 50)"><path d="M49 42h22l-5 54H54z" fill="#4B1528"/><rect x="56" y="54" width="8" height="12" rx="4" fill="#FAC775"/><circle cx="60" cy="24" r="21" fill="${W}"/><path d="M42 14h36M39 24h42M42 34h36M50 6v36M60 3v42M70 6v36" stroke="#993556" stroke-width="2" opacity=".55"/><rect x="42" y="38" width="36" height="9" rx="4.500" fill="#534AB7"/></g>
+    <path d="M22 50V22l20-5v27" fill="none" stroke="${K}" stroke-width="4.500"/><path d="M22 22l20-5v7l-20 5z" fill="${K}"/><ellipse cx="16" cy="51" rx="8" ry="6.500" fill="${K}"/><ellipse cx="36" cy="45" rx="8" ry="6.500" fill="${K}"/>
+    <path d="M94 88V68l12 7" fill="none" stroke="${K}" stroke-width="4.500"/><ellipse cx="88" cy="89" rx="8" ry="6.500" fill="${K}"/>`,
+  dance: `<path d="M62 70l-6 25M72 70l17 13 11-6" fill="none" stroke="#8A3E20" stroke-width="6"/><path d="M60 34L38 24 30 6M70 34l20-4 14-15" fill="none" stroke="#8A3E20" stroke-width="6"/>
+    <path d="M57 30h16l-1 18c14 8 26 14 34 27-14 5-24 2-34 5-13 4-29 3-44-6 12-7 24-14 30-26z" fill="#D4537E"/><path d="M58 47h14v5H57z" fill="#FAC775"/>
+    <path d="M34 72c12-4 20-10 26-18M97 74c-11-4-20-11-26-20M66 56v22" fill="none" stroke="#993556" stroke-width="2.500"/>
+    <circle cx="65" cy="17" r="10" fill="#8A3E20"/><path d="M54 17a11 11 0 0 1 22-2c-7 1-13-1-15-4-1 4-4 6-7 6z" fill="#2B1208"/><circle cx="75" cy="7" r="5.500" fill="#2B1208"/>
+    <path d="M14 40v18M14 40l9-3v17" fill="none" stroke="${K}" stroke-width="3"/><circle cx="11" cy="58" r="4" fill="${K}"/><circle cx="20" cy="54" r="4" fill="${K}"/>`,
+  pin: `<path d="M6 56l34-10 38 10 36-10v40L78 96 40 86 6 96z" fill="${W}"/><path d="M40 46v40M78 56v40" stroke="${K}" stroke-width="2.500" opacity=".4"/><path d="M62 78C44 58 36 46 36 32a26 26 0 0 1 52 0c0 14-8 26-26 46z" fill="#D85A30"/><circle cx="62" cy="31" r="10" fill="${W}"/>`,
+  music: `<path d="M40 80V20l58-12v58" fill="none" stroke="${K}" stroke-width="7"/><path d="M40 20l58-12v14L40 34z" fill="${K}"/><ellipse cx="28" cy="82" rx="16" ry="13" fill="#534AB7"/><ellipse cx="86" cy="69" rx="16" ry="13" fill="#534AB7"/>`,
+  tv: `<path d="M42 6l18 20L80 6" fill="none" stroke="${K}" stroke-width="5"/><rect x="8" y="24" width="104" height="66" rx="10" fill="${K}"/><rect x="17" y="33" width="68" height="48" rx="6" fill="#85B7EB"/><path d="M44 46v22l19-11z" fill="${W}"/><circle cx="98" cy="45" r="5" fill="#FAC775"/><circle cx="98" cy="61" r="5" fill="#D85A30"/><path d="M28 90v6M92 90v6" stroke="${K}" stroke-width="6"/>`,
+  pot: `<path d="M44 20c-5-6 5-9 0-16M60 20c-5-6 5-9 0-16M76 20c-5-6 5-9 0-16" fill="none" stroke="${K}" stroke-width="3.500"/><path d="M18 60H6M102 60h12" stroke="${K}" stroke-width="7"/><path d="M18 46h84v32a18 18 0 0 1-18 18H36a18 18 0 0 1-18-18z" fill="#D85A30"/><path d="M20 42a40 16 0 0 1 80 0z" fill="${W}"/><rect x="14" y="40" width="92" height="9" rx="4.500" fill="#712B13"/>`,
+  gift: `<path d="M60 32C36 34 28 20 36 11s22 2 24 21c2-19 16-30 24-21s0 23-24 21z" fill="none" stroke="${K}" stroke-width="6"/><rect x="16" y="50" width="88" height="46" rx="5" fill="#534AB7"/><rect x="9" y="32" width="102" height="20" rx="5" fill="#7F77DD"/><path d="M52 32h16v64H52z" fill="#FAC775"/>`,
+  bulb: `<path d="M22 14l8 7M98 14l-8 7M12 42h10M108 42H98" stroke="${K}" stroke-width="5"/><path d="M46 74c0-12-15-17-15-36a29 29 0 0 1 58 0c0 19-15 24-15 36z" fill="#FAC775"/><path d="M53 72V46l7 6 7-6v26" fill="none" stroke="#854F0B" stroke-width="3.500"/><path d="M46 76h28v8a12 12 0 0 1-12 12h-4a12 12 0 0 1-12-12z" fill="${K}"/>`,
+  plane: `<path d="M4 88c16 8 30 2 34-10" fill="none" stroke="${K}" stroke-width="4" stroke-dasharray="6 9"/><path d="M114 6L14 44l34 14z" fill="${W}"/><path d="M114 6L48 58l4 30 16-20z" fill="#D85A30"/><path d="M114 6L68 68l26 16z" fill="${W}"/>`,
+  bag: `<path d="M42 40V26a18 18 0 0 1 36 0v14" fill="none" stroke="${K}" stroke-width="6"/><path d="M20 32h80l8 64H12z" fill="#D4537E"/><path d="M60 80C42 68 40 60 43 55s12-5 17 3c5-8 14-8 17-3s1 13-17 25z" fill="${W}"/>`,
+  quote: `<path d="M8 14h104v58H56L34 94V72H8z" fill="${W}"/><path d="M34 54V42c0-8 4-13 12-14v7c-4 1-5 3-5 7h6v12zM66 54V42c0-8 4-13 12-14v7c-4 1-5 3-5 7h6v12z" fill="#534AB7"/>`,
+  heart: `<path d="M60 95C22 68 12 52 14 33 17 8 48 4 60 28 72 4 103 8 106 33c2 19-8 35-46 62z" fill="#D4537E"/><path d="M29 36c1-9 7-13 14-13" fill="none" stroke="${W}" stroke-width="5"/>`,
+  star: `<path d="M60 5l14 30 33 4-24 23 6 33-29-16-29 16 6-33L13 39l33-4z" fill="#FAC775" stroke="${K}" stroke-width="5"/>`,
+};
+const art = k => `<svg class="art" viewBox="0 0 120 100" preserveAspectRatio="xMaxYMax meet" aria-hidden="true">${ART[k]}</svg>`;
 const UI = {
   plus: '<path d="M12 5v14M5 12h14"/>', check: '<path d="M5 12.500l4.500 4.500L19 7.500"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>',
   back: '<path d="M14.500 5l-7 7 7 7"/>', search: '<circle cx="11" cy="11" r="6.500"/><path d="M16 16l4.500 4.500"/>',
   more: '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.500"/>', link: '<path d="M13 5h6v6M19 5l-9 9M10 6H5v13h13v-5"/>',
+  play: '<circle cx="12" cy="12" r="9"/><path d="M10 8.500v7l5.500-3.500z" fill="currentColor"/>',
+  paste: '<rect x="5" y="5" width="14" height="16" rx="2.500"/><path d="M9 3h6v4H9zM12 11v6M9 14h6"/>',
   dice: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.500 8.500h.01M15.500 15.500h.01M12 12h.01" stroke-width="3"/>',
 };
 const T = (id, name, icon, color, noun, detail, todo, done, types = [], areas = false) => ({ id, name, icon, color, noun, detail, todo, done, types, areas });
@@ -40,6 +81,8 @@ const START = [
   T('podcasts', 'Podcasts', 'mic', 3, 'a podcast', 'Host or episode', 'to hear', 'Listened'),
   T('movies', 'Movies', 'film', 4, 'a movie', 'Where to watch', 'to watch', 'Watched',
     ['Feel-good', 'Comedy', 'Romance', 'Action', 'Thriller and mystery', 'Drama', 'Sci-fi and fantasy', 'Horror', 'Animation', 'True stories and documentaries']),
+  T('songs', 'Songs to sing', 'sing', 5, 'a song', 'Singer or movie', 'to sing', 'Learned',
+    ['Bollywood', 'Old classics', 'Ghazals and Sufi', 'Classical', 'Duets', 'English', 'Regional']),
   T('dance', 'Dance moves', 'dance', 6, 'a dance move', 'Song', 'to learn', 'Learned',
     ['Semi-classical', 'Bollywood', 'Contemporary', 'Classical', 'Hip-hop', 'Folk', 'Salsa']),
 ];
@@ -52,16 +95,32 @@ const IDEAS = [
   T('wishlist', 'Wishlist', 'bag', 0, 'something you want', 'Price or shop', 'to buy', 'Bought'),
   T('quotes', 'Quotes', 'quote', 3, 'a quote', 'Who said it', 'saved', 'Done'),
 ];
-// Used only to suggest a list when a shared post comes with some words.
+// Words that point to a list. The list with the most different matches wins, and ties go to the earlier one.
 const HINTS = [
-  ['podcasts', /podcast|podcasts\.apple|spotify\.com\/(episode|show)/i],
-  ['movies', /imdb\.com|letterboxd|\b(movie|film|cinema)\b/i],
-  ['shows', /\b(web ?series|tv show|season \d)\b/i],
-  ['books', /goodreads|\b(books?|novel|author)\b/i],
-  ['recipes', /\b(recipes?|ingredients)\b/i],
-  ['food', /maps\.app|google\.[a-z.]+\/maps|zomato|swiggy|\b(cafes?|café|restaurants?|coffee|brunch|bakery|food)\b/i],
-  ['dance', /\b(dance|choreo\w*|dancer)\b/i],
+  ['food', /zomato|swiggy|caf[eé]|restaurant|coffee|matcha|cappuccino|brunch|bakery|food|cuisine|cocktails?|eatery|\bmenu\b|\bdishes\b|dining|biryani|dosa|pizza|dessert|\breservations?\b|\bdrinks?\b|\bdrinking\b|\bpub\b|brewery/gi],
+  ['dance', /dance|dancing|choreo|hook ?step|kathak|bharat ?a?natyam|semi.?classical|\bsteps\b/gi],
+  ['songs', /karaoke|\bsing(?:ing|er)?\b|\bvocals?\b|\blyrics\b|\bsongs?\b|\bcover song\b|\briyaa?z\b|\braag\b/gi],
+  ['podcasts', /podcast|spotify\.com\/(?:episode|show)|\bepisode\b/gi],
+  ['recipes', /\brecipes?\b|\bingredients\b|\btbsp\b|\btsp\b/gi],
+  ['movies', /imdb\.com|letterboxd|\bmovies?\b|\bfilms?\b|\bcinema\b|\bott\b|netflix|prime video/gi],
+  ['shows', /\bweb ?series\b|\btv show\b|\bseason \d/gi],
+  ['books', /goodreads|\bnovels?\b|\bauthors?\b|bookstagram|\bbooks\b|\bbook (?:review|rec|club)|\bmust.?read\b|audiobook/gi],
 ];
+// Other words that mean the same as a type. A type's own name always counts too.
+const TYPE_WORDS = {
+  'Cafes': /caf[eé]|(?<!filter )coffee|matcha|cappuccino|latte/i, 'North Indian': /punjabi|butter chicken|dal makhani|tandoor|chole|paratha/i,
+  'South Indian': /dosa|idli|filter coffee|andhra|kerala|chettinad|udupi/i, 'Pan Asian': /\basian\b|sushi|ramen|japanese|korean|\bthai\b|dim ?sum|vietnamese/i,
+  'Italian': /pizza|pasta|risotto|tiramisu/i, 'Chinese': /hakka|schezwan|sichuan/i, 'Mexican': /tacos?\b|burrito|quesadilla|nachos/i,
+  'Middle Eastern': /shawarma|lebanese|arabic|turkish|hummus|falafel/i, 'Continental': /european|burger|steak/i,
+  'Desserts': /dessert|\bcakes?\b|ice ?cream|gelato|pastr(?:y|ies)|waffle|croissant|bakery/i, 'Live music': /live (?:band|gig|jazz|performance)|acoustic night|jazz bar/i,
+  'Semi-classical': /semi.?classical|kathak fusion/i, 'Classical': /(?<!semi.?)classical|kathak|bharat ?a?natyam|odissi|kuchipudi|hindustani|carnatic/i,
+  'Bollywood': /bollywood|hindi song|tauba tauba/i, 'Contemporary': /lyrical/i, 'Folk': /garba|bhangra|dandiya|ghoomar|lavani/i, 'Salsa': /bachata/i,
+  'Ghazals and Sufi': /ghazal|sufi|qawwali/i, 'Old classics': /old song|retro|kishore kumar|lata mangeshkar|\brafi\b/i, 'Duets': /duet/i, 'Regional': /tamil|telugu|kannada|malayalam|marathi|punjabi/i,
+  'Feel-good': /feel.?good|heart.?warming|comfort (?:movie|film|watch)/i, 'Romance': /romantic|rom.?com|love story/i, 'Comedy': /comedies|funny|hilarious/i,
+  'Thriller and mystery': /thriller|myster(?:y|ies)|suspense|whodunit/i, 'Sci-fi and fantasy': /sci.?fi|fantasy/i, 'True stories and documentaries': /true story|documentar|biopic/i,
+  'Psychology': /psycholog|mindset|habits/i, 'Audiobooks': /audible/i,
+};
+const AREA_ALSO = { 'HSR Layout': ['HSR'], 'BTM Layout': ['BTM'], 'Malleshwaram': ['Malleswaram'], 'Ulsoor': ['Halasuru'], 'Koramangala': ['Kormangala'], 'Sarjapur Road': ['Sarjapur', 'Sarjapura'], 'Electronic City': ['Ecity', 'E-city'], 'JP Nagar': ['J P Nagar', 'J.P. Nagar'], 'MG Road': ['M G Road', 'M.G. Road'], 'Marathahalli': ['Marathalli'] };
 
 const $ = (s, el = document) => el.querySelector(s);
 const app = $('#app'), sheet = $('#sheet'), toastEl = $('#toast');
@@ -72,6 +131,7 @@ const paint = l => `--c:${COLORS[l.color][0]};--ink:${COLORS[l.color][1]}`;
 const safeLink = s => { try { const u = new URL(s); return /^https?:$/.test(u.protocol) ? u.href : ''; } catch { return ''; } };
 
 const isMap = link => /^https:\/\/(maps\.app\.goo\.gl|goo\.gl\/maps|maps\.google\.|maps\.apple\.com|(www\.)?google\.[a-z.]+\/maps)/i.test(link);
+const isReel = link => /^https:\/\/(www\.)?instagram\.com\/([\w.]+\/)?reels?\//i.test(link);
 const mapSearch = q => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q);
 // A saved location if there is one, otherwise a Google Maps search for the name.
 const mapFor = i => i.map || mapSearch([i.title, i.area, CITY].filter(Boolean).join(', '));
@@ -94,16 +154,25 @@ function clean(d) {
     types: strs(i.types, 40), area: str(i.area, 60), map: safeLink(i.map),
     link: safeLink(i.link), done: !!i.done, created: +i.created || 0, updated: +i.updated || 0,
   }));
-  return { v: 1, lists, items };
+  return { v: d.v === 2 ? 2 : 1, lists, items };
+}
+const fresh = () => ({ v: 2, lists: START.map(l => ({ ...l })), items: [] });
+function upgrade(d) { // version 2 added Songs to sing: give it once to people who already have lists
+  if (d.v < 2 && !d.lists.some(l => l.id === 'songs')) {
+    const at = d.lists.findIndex(l => l.id === 'dance');
+    d.lists.splice(at < 0 ? d.lists.length : at, 0, { ...START.find(l => l.id === 'songs') });
+  }
+  d.v = 2;
+  return d;
 }
 function load() {
-  const raw = localStorage.getItem(KEY);
-  if (raw === null) return { v: 1, lists: START.map(l => ({ ...l })), items: [] };
+  const raw = localStorage.getItem(KEY) ?? localStorage.getItem(OLD_KEY);
+  if (raw === null) return fresh();
   let d = null;
   try { d = clean(JSON.parse(raw)); } catch { /* handled below */ }
-  if (d) return d;
+  if (d) return upgrade(d);
   localStorage.setItem(KEY + '.damaged', raw); // never throw away data we could not read
-  return { v: 1, lists: START.map(l => ({ ...l })), items: [] };
+  return fresh();
 }
 let state = load();
 function commit(change, message) {
@@ -140,7 +209,7 @@ const rowHtml = (i, showList) => {
   return `<div class="row ${i.done ? 'done' : ''}" style="${paint(l)}">
     <button class="check" data-do="toggle" data-id="${i.id}" aria-pressed="${i.done}" aria-label="${esc(l.done)}: ${esc(i.title)}"><span>${svg(UI.check)}</span></button>
     <button class="body" data-do="edit" data-id="${i.id}"><b>${esc(i.title)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</button>
-    ${i.link ? `<a class="icon-btn" href="${esc(i.link)}" target="_blank" rel="noopener noreferrer" aria-label="Open link for ${esc(i.title)}">${svg(UI.link)}</a>` : ''}
+    ${i.link ? `<a class="icon-btn" href="${esc(i.link)}" target="_blank" rel="noopener noreferrer" aria-label="${isReel(i.link) ? 'Play reel' : 'Open link'}: ${esc(i.title)}">${svg(isReel(i.link) ? UI.play : UI.link)}</a>` : ''}
     ${l.areas ? `<a class="icon-btn" href="${esc(mapFor(i))}" target="_blank" rel="noopener noreferrer" aria-label="Open ${esc(i.title)} in Google Maps">${svg(ICONS.pin)}</a>` : ''}
   </div>`;
 };
@@ -151,18 +220,18 @@ function render() {
   if (r === 'search') return renderSearch();
   const l = listOf(r);
   if (l) return renderList(l);
-  document.title = 'Someday';
+  document.title = 'Wishbox';
   app.innerHTML = `
-    <header><h1>Someday</h1>
+    <header><h1>Wishbox</h1>
       <button class="icon-btn" data-do="pick" aria-label="Pick something for me">${svg(UI.dice)}</button>
       <button class="icon-btn" data-do="go" data-id="search" aria-label="Search">${svg(UI.search)}</button>
       <button class="icon-btn" data-do="settings" aria-label="Backup and settings">${svg(UI.more)}</button></header>
     <div class="tiles">${state.lists.map(l => {
       const n = openIn(l.id).length;
       return `<button class="tile" style="${paint(l)}" data-do="go" data-id="${l.id}"><span class="name">${esc(l.name)}</span>
-        <span class="foot"><span>${n ? `${n} ${esc(l.todo)}` : ''}</span>${svg(ICONS[l.icon])}</span></button>`;
+        <span class="count">${n ? `${n} ${esc(l.todo)}` : ''}</span>${art(l.icon)}</button>`;
     }).join('')}
-      <button class="tile new" data-do="newlist"><span class="name">New list</span><span class="foot"><span></span>${svg(UI.plus)}</span></button></div>
+      <button class="tile new ${state.lists.length % 2 ? '' : 'wide'}" data-do="newlist"><span class="name">New list</span><span class="foot"><span></span>${svg(UI.plus)}</span></button></div>
     <div class="bar two"><button class="primary" data-do="add">${svg(UI.plus)}Save something</button>
       <button class="second" data-do="pastenew">Paste link</button></div>`;
 }
@@ -173,8 +242,8 @@ function filterHtml(l, mine, f) {
   const areas = [...new Set(mine.map(i => i.area).filter(Boolean))].sort();
   return `${l.types.length ? `<div class="scroll" role="group" aria-label="Type" style="${paint(l)}">${['', ...l.types].map(t =>
     `<button class="chip" data-do="type" data-id="${l.id}" data-value="${esc(t)}" aria-pressed="${t === f.type}">${esc(t || 'All')}</button>`).join('')}</div>` : ''}
-    ${l.areas && areas.length ? `<select class="area" data-area="${l.id}" aria-label="Filter by area"><option value="">All areas</option>${areas.map(a =>
-      `<option ${a === f.area ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select>` : ''}`;
+    ${l.areas ? `<label class="area ${f.area ? 'on' : ''}" style="${paint(l)}">${svg(ICONS.pin)}<span>Area</span><select data-area="${l.id}"><option value="">All areas</option>${areas.map(a =>
+      `<option value="${esc(a)}" ${a === f.area ? 'selected' : ''}>${esc(a)} (${mine.filter(i => i.area === a).length})</option>`).join('')}${areas.length ? '' : '<option disabled>Areas you save will show here</option>'}</select></label>` : ''}`;
 }
 
 function renderList(l) {
@@ -197,11 +266,12 @@ function renderList(l) {
     ${filterHtml(l, all, f)}
     <div class="grow" style="display:flex;flex-direction:column">
       ${open.map(i => rowHtml(i)).join('')}
-      ${open.length ? '' : `<div class="empty" style="${paint(l)}">${svg(ICONS[l.icon])}<b>${done.length ? 'All done here' : f.type || f.area ? `Nothing in ${esc([f.type, f.area].filter(Boolean).join(', '))} yet` : 'Nothing saved yet'}</b><span>Type a name or paste a link below.</span></div>`}
+      ${open.length ? '' : `<div class="empty" style="${paint(l)}"><span class="plate">${art(l.icon)}</span><b>${done.length ? 'All done here' : f.type || f.area ? `Nothing in ${esc([f.type, f.area].filter(Boolean).join(', '))} yet` : 'Nothing saved yet'}</b><span>Type a name or paste a link below.</span></div>`}
       ${done.length ? `<details ${wasOpen ? 'open' : ''}><summary>${esc(l.done)} (${done.length})</summary>${done.map(i => rowHtml(i)).join('')}</details>` : ''}
     </div>
     <div class="bar"><form class="quick" style="${paint(l)}" data-form="quick" data-id="${l.id}">
       <input name="title" maxlength="2000" autocomplete="off" enterkeyhint="done" placeholder="Add ${esc(l.noun)}" aria-label="Add ${esc(l.noun)}">
+      <button type="button" class="ghost" data-do="pastenew" data-id="${l.id}" aria-label="Paste a copied link">${svg(UI.paste)}</button>
       <button aria-label="Add">${svg(UI.plus)}</button></form></div>`;
   $('.quick input', app).value = draft;
   if ($('.scroll', app)) $('.scroll', app).scrollLeft = scrolled;
@@ -246,10 +316,87 @@ function splitLink(text) {
 }
 function linkName(link) {
   const u = new URL(link), host = u.hostname.replace(/^(www|m)\./, '');
-  if (host === 'instagram.com') return /\/(reel|reels)\//.test(u.pathname) ? 'Instagram reel' : 'Instagram post';
+  if (host === 'instagram.com') return isReel(link) ? 'Instagram reel' : 'Instagram post';
   return 'Link from ' + host;
 }
-const suggest = text => HINTS.find(([id, re]) => listOf(id) && re.test(text))?.[0];
+/* A name for something saved without one, e.g. "Bollywood reel, 27 Dec". */
+function autoName(link, list, types) {
+  if (!isReel(link)) return linkName(link);
+  return `${types[0] || listOf(list).name} reel, ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`;
+}
+/* ---------- Reading a shared reel ---------- */
+/* What gets pasted is a link, sometimes with words. The iPhone Shortcut adds the reel's public page
+   after the link (as base64), which is where the creator and full caption are. */
+function openShared(text) {
+  const raw = text.match(/https?:\/\/[^\s<>"]+/i)?.[0] || '';
+  const rest = text.slice(raw ? text.indexOf(raw) + raw.length : 0).trim();
+  let page = /<meta/i.test(rest) ? rest : '';
+  if (rest.length > 2000 && /^[A-Za-z0-9+/=\s]+$/.test(rest)) {
+    try { page = new TextDecoder().decode(Uint8Array.from(atob(rest.replace(/\s/g, '')), c => c.charCodeAt(0))); } catch { /* not a page after all */ }
+    if (!page) return { link: splitLink(raw).link, words: '', failed: true };
+  }
+  if (!page) return { link: splitLink(text).link, words: raw ? text.replace(raw, ' ').trim() : text.trim() };
+  const doc = new DOMParser().parseFromString(page, 'text/html'); // inert: runs nothing, loads nothing
+  const meta = n => doc.querySelector(`meta[property="og:${n}"]`)?.content || '';
+  const words = meta('title') || (/^(www\.)?instagram/i.test(doc.title) ? '' : doc.title);
+  return { link: splitLink(raw).link || safeLink(meta('url')), words, failed: !words };
+}
+const escRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+function areaIn(text) {
+  let best = null;
+  for (const area of new Set([...AREAS, ...state.items.map(i => i.area).filter(Boolean)])) for (const name of [area, ...(AREA_ALSO[area] || [])]) {
+    const body = escRe(name).replace(/ /g, '\\s*');
+    const at = text.search(new RegExp(name.length < 6 ? `(?<!\\p{L})${body}(?!\\p{L})` : body, 'iu'));
+    if (at >= 0 && (!best || at < best.at)) best = { at, area };
+  }
+  return best?.area || '';
+}
+const typesIn = (l, text) => {
+  const t = text.normalize('NFKC').replace(/\bfolks\b/gi, '');
+  return l.types.filter(n => TYPE_WORDS[n]?.test(t) || new RegExp(`(?<![\\p{L}-]|non )${escRe(n.replace(/s$/, ''))}`, 'iu').test(t));
+};
+function suggest(text) {
+  let best = null;
+  for (const [id, re] of HINTS) {
+    if (!listOf(id)) continue;
+    let n = new Set((text.match(re) || []).map(w => w.toLowerCase())).size;
+    const site = text.match(/https?:\/\/\S*?(goodreads|imdb|letterboxd|spotify|zomato|swiggy)/i)?.[1].toLowerCase();
+    if (n && site && re.source.includes(site)) n += 5;
+    if (id === 'food') n += typesIn(listOf(id), text).length; // dish names count too
+    if (id === 'food') n += isMap(splitLink(text).link) ? 9 : /📍/u.test(text) && areaIn(text) ? 1 : 0;
+    if (n && (!best || n > best.n)) best = { id, n };
+  }
+  return best?.id;
+}
+/* The place named in a caption, e.g. "📍Gato House, HSR Layout". Lists of several places give no single name. */
+function placeIn(caption) {
+  const spots = [...caption.matchAll(/(?:📍|\b(?:location|address|venue|where)\s*:)[\s:📍-]*([^\n📍#]+)/giu)].map(m => m[1].trim());
+  const names = [...new Set(spots.map(s => s.split(/[,|•(]|\s[-–—]\s|\.\s|\.$/)[0].replace(/[^\p{L}\p{N})!?]+$/u, '').trim()).filter(n =>
+    n.length > 1 && n.length <= 60 && !/^(no\.?\s*)?\d|link|\bbio\b|\bdm\b|^(bangalore|bengaluru|blr|india)$/i.test(n) &&
+    !(areaIn(n) && n.replace(/\s/g, '').length <= areaIn(n).replace(/\s/g, '').length + 2)))];
+  return { spots: spots.join('\n'), name: names.length === 1 ? names[0] : '', many: names.length > 1 };
+}
+/* Turn copied or shared words into form fields. Instagram titles read: Creator on Instagram: "caption". */
+function readShared(text, listId) {
+  const { link, words, failed } = openShared(text);
+  const ig = words.match(/^\s*(.{1,150}?) on Instagram:\s*["“]?([\s\S]*)/);
+  const by = ig ? ig[1].normalize('NFKC').trim() : '';
+  const caption = (ig ? ig[2].replace(/["”]\s*$/, '') : words).normalize('NFKC').trim();
+  const all = [by, caption, link].join('\n'), list = listId || suggest(all), l = listOf(list);
+  const lines = caption.split('\n').map(s => s.replace(/#[\p{L}\p{N}_]+/gu, '').replace(/\s+/g, ' ').trim());
+  const first = lines.map(s => s.replace(/\s*📍.*$/u, '')).find(s => /[\p{L}\p{N}]/u.test(s)) || caption.replace(/#/g, '').replace(/\s+/g, ' ').trim();
+  let title = first.length > 70 ? first.slice(0, 70).replace(/\s+\S*$/, '') + '…' : first;
+  const note = [by && 'By ' + by, caption !== title && caption].filter(Boolean).join('\n').slice(0, 5000);
+  let area = '';
+  if (l?.areas && caption) {
+    const place = placeIn(caption);
+    area = place.many ? areaIn(first) : areaIn(place.spots) || areaIn(caption);
+    // A restaurant's own post often leaves its name out, because the account is the name.
+    const own = /\b(we|we're|our|us|reservations?|now open)\b/i.test(caption) && !/food|eat|blog|vlog|explor|travel|bangalore|bengaluru|\bblr\b|guide|diar/i.test(by);
+    title = place.name || (own && !place.many && by) || title;
+  }
+  return { link, list, title: title.slice(0, 300), note, area, types: l && caption ? typesIn(l, all) : [], failed };
+}
 
 /* The parts of the form that depend on which list is chosen. */
 function extraHtml(l, i) {
@@ -275,10 +422,10 @@ function itemSheet(i, shared) {
   const isNew = !i.id;
   if (!state.lists.length) return listSheet();
   const l = listOf(i.list);
-  openSheet(isNew ? (shared ? 'Where should this go?' : 'Save something') : 'Edit', `<form data-form="item" data-id="${i.id || ''}">
+  openSheet(isNew ? (!shared ? 'Save something' : i.list && i.note ? 'Does this look right?' : 'Where should this go?') : 'Edit', `<form data-form="item" data-id="${i.id || ''}">
     <div><div class="label" id="lb">List</div><div class="chips" data-group="list" role="group" aria-labelledby="lb">${state.lists.map(x =>
       `<button type="button" class="chip" style="${paint(x)}" data-do="press" data-value="${x.id}" aria-pressed="${x.id === i.list}">${svg(ICONS[x.icon])}${esc(x.name)}</button>`).join('')}</div></div>
-    <label>Name<input name="title" maxlength="300" autocomplete="off" placeholder="${shared ? 'Optional, e.g. the cafe name' : 'What is it?'}" value="${esc(i.title || '')}"></label>
+    <label>Name<input name="title" maxlength="300" autocomplete="off" placeholder="${shared ? 'Optional, e.g. the step or cafe name' : 'What is it?'}" value="${esc(i.title || '')}"></label>
     <div><label for="link">Link</label><div class="with-btn"><input id="link" name="link" inputmode="url" autocapitalize="off" autocomplete="off" placeholder="Paste an Instagram or web link" value="${esc(i.link || '')}">
       <button type="button" class="second" data-do="paste" data-id="link">Paste</button></div></div>
     <div class="stack" id="extra">${extraHtml(l, i)}</div>
@@ -323,7 +470,7 @@ function settingsSheet() {
   $('#file').onchange = e => e.target.files[0] && restore(e.target.files[0]);
 }
 async function backup() {
-  const name = `someday-backup-${new Date().toLocaleDateString('en-CA')}.json`;
+  const name = `wishbox-backup-${new Date().toLocaleDateString('en-CA')}.json`;
   const file = new File([JSON.stringify(state, null, 1)], name, { type: 'application/json' });
   if (navigator.maxTouchPoints && navigator.canShare?.({ files: [file] })) {
     try { await navigator.share({ files: [file] }); return; }
@@ -339,7 +486,7 @@ async function restore(file) {
   let d = null;
   try { d = clean(JSON.parse(await file.text())); } catch { /* handled below */ }
   sheet.close();
-  if (!d) return toast('That file is not a Someday backup.');
+  if (!d) return toast('That file is not a Wishbox backup.');
   // Merge: nothing already on the phone is removed, and the newer copy of an item wins.
   commit(() => {
     for (const l of d.lists) if (!listOf(l.id)) state.lists.push(l);
@@ -359,16 +506,18 @@ const actions = {
   close: () => sheet.close(),
   add: () => itemSheet({}),
   // iPhone route for Instagram: copy the link there, then one tap here.
-  pastenew: async () => {
+  pastenew: async id => {
     let text = '';
     try { text = await navigator.clipboard.readText(); } catch { /* the form still opens */ }
-    const { title, link } = splitLink(text);
+    const { failed, ...got } = readShared(text, id), { link, list } = got, f = filters[id] || {};
+    const preset = { types: [...new Set([...(f.type ? [f.type] : []), ...got.types])], area: got.area || f.area || '' };
     if (!link) {
-      itemSheet({});
+      itemSheet({ list: id, ...preset });
       return err('No link was pasted. Copy one first, or press and hold in the Link box and choose Paste.');
     }
-    const list = suggest(text), map = isMap(link) && listOf(list)?.areas;
-    itemSheet({ list, title: title.length > 80 ? '' : title, note: title.length > 80 ? title.slice(0, 5000) : '', link: map ? '' : link, map: map ? link : '' }, true);
+    const map = isMap(link) && listOf(list)?.areas;
+    itemSheet({ ...got, ...preset, link: map ? '' : link, map: map ? link : '' }, true);
+    if (failed) err('Instagram did not share the details of this one, so add the name yourself.');
   },
   type: (id, btn) => { filters[id].type = btn.dataset.value; render(); },
   tick: (_, btn) => btn.setAttribute('aria-pressed', btn.getAttribute('aria-pressed') !== 'true'),
@@ -397,7 +546,7 @@ const actions = {
     press(btn);
     if (btn.parentElement.dataset.group === 'list') {
       const f = $('form', sheet), old = f.elements;
-      $('#extra').innerHTML = extraHtml(listOf(btn.dataset.value), { types: ticked(), area: formArea(f), map: old.map?.value, detail: old.detail?.value });
+      $('#extra').innerHTML = extraHtml(listOf(btn.dataset.value), { types: ticked().length ? ticked() : typesIn(listOf(btn.dataset.value), old.note.value), area: formArea(f) || areaIn(old.note.value), map: old.map?.value, detail: old.detail?.value });
     }
     err('');
   },
@@ -453,16 +602,17 @@ document.addEventListener('submit', e => {
     // With no type chosen yet, open the form so it can be sorted. Otherwise add it straight away.
     if (l.types.length && !now.type) return itemSheet(data);
     f.elements.title.value = '';
-    if (!commit(() => state.items.push(newItem({ ...data, title: data.title || linkName(link) })))) $('.quick input').value = typed;
+    if (!commit(() => state.items.push(newItem({ ...data, title: data.title || autoName(link, id, data.types) })))) $('.quick input').value = typed;
     $('.quick input').focus();
   } else if (f.dataset.form === 'item') {
     const readLink = s => s && (splitLink(s).link || (/^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(s) ? safeLink('https://' + s) : null));
     const link = readLink(val('link')), map = f.elements.map ? readLink(val('map')) : '';
     if (link === null || map === null) return err('That link does not look right. Check it or clear it.');
-    const list = chosen('list'), title = val('title') || (link && linkName(link));
-    if (!title && map) return err('Add the name of the place.');
-    if (!title) return err('Add a name or a link.');
+    const list = chosen('list');
+    if (!val('title') && map && !link) return err('Add the name of the place.');
+    if (!val('title') && !link) return err('Add a name or a link.');
     if (!list) return err('Choose a list.');
+    const title = val('title') || autoName(link, list, ticked());
     const data = { list, title, link, map, types: ticked(), area: formArea(f), detail: val('detail'), note: val('note') };
     const quick = $('.quick input', app);
     if (quick && !id) quick.value = '';
@@ -488,10 +638,7 @@ if (location.search) history.replaceState(null, '', location.pathname);
 render();
 if (words) {
   // Arrived from another app's Share menu (for example Instagram).
-  const { title, link } = splitLink(words);
-  const extra = title.replace(/https?:\/\/\S+/g, '').trim();
-  const long = extra.length > 80;
-  itemSheet({ list: suggest(words), title: long ? '' : extra, note: long ? extra.slice(0, 5000) : '', link }, true);
+  itemSheet(readShared(words), true);
 }
 navigator.storage?.persist?.(); // ask the phone not to clear this data
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');

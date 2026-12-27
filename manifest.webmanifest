@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "Someday",
-  "short_name": "Someday",
+  "name": "Wishbox",
+  "short_name": "Wishbox",
   "description": "Books, places, movies and everything else you want to get to.",
   "start_url": "./",
   "scope": "./",

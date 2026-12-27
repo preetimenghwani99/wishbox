@@ -1,6 +1,6 @@
 /* Keeps a copy of the app on the phone so it opens without internet.
    Change VERSION whenever any app file changes, so phones pick up the update. */
-const VERSION = 'someday-1';
+const VERSION = 'wishbox-1';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -8,7 +8,7 @@ self.addEventListener('install', e => {
 });
 self.addEventListener('activate', e => {
   // Only clear this app's own old copies: other sites on the same address may have theirs.
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('someday-') && k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('wishbox-') && k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', e => {
   const { request } = e;
