@@ -187,3 +187,6 @@ a.plain { display: flex; align-items: center; }
 .notice { display: grid; gap: 8px; background: var(--raised); border-radius: 20px; padding: 16px; margin-bottom: 16px; }
 .notice div { display: flex; gap: 10px; }
 .notice .primary, .notice .second { flex: 1; min-height: 48px; padding: 0 12px; }
+.checkme { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 6px 6px 6px 16px; border-radius: 18px; background: var(--raised); font-size: 14px; }
+.checkme span { flex: 1 1 150px; }
+.checkme button { min-height: 44px; padding: 0 12px; font-weight: 700; color: var(--go); }

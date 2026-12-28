@@ -168,7 +168,7 @@ function clean(d) {
   const items = d.items.filter(i => i && okId(i.id) && ids.has(i.list) && str(i.title, 300).trim()).map(i => ({
     id: i.id, list: i.list, title: str(i.title, 300), detail: str(i.detail, 300), note: str(i.note, 5000),
     types: strs(i.types, 40), area: str(i.area, 60), map: safeLink(i.map),
-    link: safeLink(i.link), done: !!i.done, looked: !!i.looked, created: +i.created || 0, updated: +i.updated || 0,
+    link: safeLink(i.link), done: !!i.done, looked: !!i.looked, check: ['cover', 'none'].includes(i.check) ? i.check : '', created: +i.created || 0, updated: +i.updated || 0,
   }));
   return { v: [2, 3].includes(d.v) ? d.v : 1, lists, items };
 }
@@ -232,9 +232,10 @@ function toast(text, undo) {
 
 /* ---------- Screens ---------- */
 const thumb = (i, l) => { const pic = pics.get(codeOf(i.link)); return `<span class="thumb" style="${paint(l)}">${pic ? `<img src="${pic}" alt="">` : svg(ICONS[l.icon])}</span>`; };
+const CHECKS = { cover: 'Read from the picture, please check', none: 'Name not found, watch the reel' };
 const rowHtml = (i, showList) => {
   const l = listOf(i.list);
-  const sub = [showList && l.name, l.areas && i.area, i.types.filter(t => l.types.includes(t)).join(', '), i.detail, i.note.split('\n')[0]].filter(Boolean).join(' · ');
+  const sub = [CHECKS[i.check], showList && l.name, l.areas && i.area, i.types.filter(t => l.types.includes(t)).join(', '), i.detail, i.note.split('\n')[0]].filter(Boolean).join(' · ');
   return `<div class="row ${i.done ? 'done' : ''}" style="${paint(l)}">
     <button class="check" data-do="toggle" data-id="${i.id}" aria-pressed="${i.done}" aria-label="${esc(l.done)}: ${esc(i.title)}"><span>${svg(UI.check)}</span></button>
     <button class="body" data-do="view" data-id="${i.id}">${thumb(i, l)}<span><b>${esc(i.title)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span></button>
@@ -382,6 +383,8 @@ function openShared(text) {
   }
   if (!page || !/<(meta|div|html)/i.test(page)) return { link: splitLink(text).link, words: raw ? text.replace(raw, ' ').trim() : text.trim() };
   const doc = new DOMParser().parseFromString(page, 'text/html'); // inert: runs nothing, loads nothing
+  const cover = [...doc.querySelectorAll('.CoverText p')].map(p => ({ text: p.textContent.trim(), conf: +p.dataset.conf, y: +p.dataset.y, h: +p.dataset.h }));
+  const coverBooks = [...doc.querySelectorAll('.CoverBooks p')].map(p => ({ title: p.textContent.trim(), detail: p.dataset.by || '' })).filter(b => b.title);
   const user = doc.querySelector('.UsernameText')?.textContent.trim();
   if (user) { // Instagram's player page: creator, caption, song and tagged place
     const box = doc.querySelector('.Caption')?.cloneNode(true);
@@ -389,7 +392,7 @@ function openShared(text) {
     box?.querySelectorAll('br').forEach(e => e.replaceWith('\n'));
     const place = doc.querySelector('.Location')?.textContent.trim() || '';
     const audio = [...doc.querySelectorAll('.HeaderSecondaryContent > span:not(.LocationAndSponsor)')].map(e => e.textContent.trim()).find(t => t.includes(' · ')) || '';
-    return { link: splitLink(raw).link, words: `${user} on Instagram: "${(box?.textContent || '').trim()}"`, user, place, song: songFrom(audio) };
+    return { link: splitLink(raw).link, words: `${user} on Instagram: "${(box?.textContent || '').trim()}"`, user, place, song: songFrom(audio), cover, coverBooks };
   }
   const meta = n => doc.querySelector(`meta[property="og:${n}"]`)?.content || '';
   const words = meta('title') || (/^(www\.)?instagram/i.test(doc.title) ? '' : doc.title);
@@ -495,9 +498,21 @@ function firstLine(caption) {
   const plain = line.replace(/^[^\p{L}\p{N}]+|[)\]\s]+$/gu, '').replace(/^(?:bangalore|banglore|bengaluru|blr)\s*[,|:–-]\s*/i, ''); // "(Banglore, late night cafe)"
   return plain.charAt(0).toUpperCase() + plain.slice(1);
 }
+/* A name on a sign in the cover picture: one or two lines in capitals, e.g. "SHELBY" over "THE BARISTA". Slogans are left out. */
+const SLOGAN = /\b(?:bangalore|bengaluru|blr|india|best|top|must|visit|places?|spots?|food|date|dates|cozy|cosy|hidden|gems?|for|to|in|of|till|open|comment|follow|save|location|part|day|vlog|pov|new|this|that|you|your|menu|welcome|exit|sale|free|coffee|cafes?|restaurants?|bar|pizza|only|when|with|say)\b/i;
+function signIn(cover) {
+  const ok = l => l.conf >= 80 && l.h >= 30 && /^[^a-z]*$/.test(l.text) && /[A-Z]{3}/.test(l.text) && l.text.split(/\s+/).length <= 4 && !/\d{3}/.test(l.text) && !SLOGAN.test(l.text);
+  const runs = [];
+  for (const l of cover.filter(ok)) {
+    const last = runs.at(-1)?.at(-1);
+    if (last && l.y - (last.y + last.h) < Math.max(last.h, l.h) * 1.2) runs.at(-1).push(l); else runs.push([l]);
+  }
+  const names = runs.filter(run => run.length <= 2).map(run => run.map(l => l.text.replace(/[^A-Z0-9&'’ -]/g, '').trim()).join(' ')).filter(n => n.replace(/[^A-Z]/g, '').length >= 5);
+  return names.length === 1 ? names[0].toLowerCase().replace(/(^|[\s-])\p{L}/gu, c => c.toUpperCase()) : '';
+}
 /* Turn copied or shared words into form fields. Instagram titles read: Creator on Instagram: "caption". */
 function readShared(text, listId) {
-  let { link, words, failed, user = '', place: tagged = '', song } = openShared(text);
+  let { link, words, failed, user = '', place: tagged = '', song, cover = [], coverBooks = [] } = openShared(text), check = '';
   const ig = words.match(/^\s*(.{1,150}?) on Instagram:\s*["“]?([\s\S]*)/);
   const by = ig ? ig[1].normalize('NFKC').trim() : '';
   const caption = (ig ? ig[2].replace(/["”]\s*$/, '') : words).normalize('NFKC').trim();
@@ -508,13 +523,20 @@ function readShared(text, listId) {
   }
   const all = [by, user, caption, link].join('\n'), 
     // A film or Hindi song and no other clue is taken as a dance: many dance captions never mention dancing.
-    list = listId || suggest(all) || (song && (song.hindi || song.film) && listOf('dance') ? 'dance' : undefined), l = listOf(list);
+    list = listId || suggest(all) || (song && (song.hindi || song.film) && listOf('dance') ? 'dance' : undefined) || (coverBooks.length && listOf('books') ? 'books' : undefined), l = listOf(list);
   const first = firstLine(caption);
   let title = first.length > 70 ? first.slice(0, 70).replace(/\s+\S*$/, '') + '…' : first;
   let area = '', detail = '', names = [];
   if (NAMED.includes(list) && caption) {
     names = titlesIn(caption);
     if (names.length === 1 && !(list === 'songs' && song)) { title = names[0].title; detail = names[0].detail; }
+  }
+  if (list === 'books' && !names.length && coverBooks.length) { // the caption names no book, but the cover does
+    const [b] = coverBooks, several = /\b(?:\d+|two|three|four|five|six|seven|eight|nine|ten|these)\b[^\n]{0,30}\bbooks\b/i.test([caption, ...cover.map(c => c.text)].join('\n'));
+    check = 'cover';
+    if (coverBooks.length > 1) names = coverBooks;
+    else if (several) detail = 'Includes ' + b.title;
+    else { title = b.title; detail = b.detail; }
   }
   if (song && (list === 'dance' || list === 'songs') && names.length < 2) {
     title = song.title;
@@ -527,11 +549,17 @@ function readShared(text, listId) {
     // A restaurant's own post often leaves its name out, because the account is the name.
     const own = list === 'food' && /\b(we|we're|our|us|reservations?|now open)\b/i.test(caption) && !/food|eat|blog|vlog|explor|travel|bangalore|bengaluru|\bblr\b|guide|diar/i.test(by);
     const what = title;
-    title = place.name || (!place.many && tagged && placeIn('📍' + tagged).name) || (own && !place.many && by) || (list === 'food' && !place.many && spoken(caption)) || title;
+    title = place.name || (!place.many && tagged && placeIn('📍' + tagged).name) || (own && !place.many && by) || (list === 'food' && !place.many && spoken(caption)) || '';
+    const seen = cover.filter(c => c.conf >= 80), sign = !title && !place.many && signIn(cover);
+    if (sign) { title = sign; check = 'cover'; }
+    if (!area && !place.many && areaIn(seen.map(c => c.text).join('\n'))) { area = areaIn(seen.map(c => c.text).join('\n')); check = 'cover'; }
+    if (!title && !place.many && list === 'food' && (caption || cover.length)) check ||= 'none';
+    if (!title && !place.many && list === 'food' && check === 'cover') check = 'none';
+    title ||= what;
     if (list === 'activities' && title !== what) detail = what;
   }
   const note = [by && 'By ' + by, song && `Song: ${song.title}${song.by ? ' · ' + song.by : ''}`, caption !== title && caption].filter(Boolean).join('\n').slice(0, 5000);
-  return { link, list, title: title.slice(0, 300), detail, names: names.length > 1 ? names : [], note, area, types: l ? [...new Set([...(caption ? typesIn(l, all) : []), ...(song?.hindi && ['dance', 'songs'].includes(list) && l.types.includes('Bollywood') ? ['Bollywood'] : [])])] : [], failed };
+  return { link, list, title: title.slice(0, 300), detail, names: names.length > 1 ? names : [], check, note, area, types: l ? [...new Set([...(caption ? typesIn(l, all) : []), ...(song?.hindi && ['dance', 'songs'].includes(list) && l.types.includes('Bollywood') ? ['Bollywood'] : [])])] : [], failed };
 }
 
 /* The parts of the form that depend on which list is chosen. */
@@ -614,6 +642,7 @@ function viewSheet(i) {
   const tags = [l.name, l.areas && i.area, ...i.types.filter(t => l.types.includes(t))].filter(Boolean);
   openSheet(i.title, `<div class="stack view" style="${paint(l)}">
     ${pic ? `<button class="cover" data-do="watch" data-id="${i.id}" aria-label="Play the reel here"><img src="${pic}" alt="">${svg(UI.play)}</button>` : `<span class="plate">${art(l.icon)}</span>`}
+    ${i.check ? `<div class="checkme"><span>${CHECKS[i.check]}</span>${i.check === 'cover' ? `<button data-do="looksright" data-id="${i.id}">It's right</button>` : ''}<button data-do="edit" data-id="${i.id}">Fix it</button></div>` : ''}
     ${i.detail ? `<p class="by">${esc(i.detail)}</p>` : ''}
     <div class="tags">${tags.map((t, k) => `<span class="${k ? '' : 'on'}">${esc(t)}</span>`).join('')}</div>
     ${reel ? `<a class="primary" href="${esc(i.link)}" target="_blank" rel="noopener noreferrer">Watch on Instagram</a>` : i.link ? `<a class="primary" href="${esc(i.link)}" target="_blank" rel="noopener noreferrer">Open link</a>` : ''}
@@ -683,13 +712,13 @@ function merge(d) {
 function saveShared(text, listId, quiet) {
   const got = readShared(text, listId), f = filters[listId] || {}, id = got.list || 'unsorted';
   const map = isMap(got.link) && listOf(id)?.areas;
-  const base = { list: id, link: map ? '' : got.link, map: map ? got.link : '', note: got.note, types: [...new Set([...(f.type ? [f.type] : []), ...got.types])] };
+  const base = { list: id, link: map ? '' : got.link, map: map ? got.link : '', note: got.note, check: got.check || '', types: [...new Set([...(f.type ? [f.type] : []), ...got.types])] };
   const wanted = (got.names.length ? got.names : [got]).map(n => ({ ...base, title: n.title, detail: n.detail || '', area: n.area || got.area || f.area || '' }));
   const linkKey = l => embedOf(l) || l;
   const fresh = wanted.filter(w => !state.items.some(i => linkKey(i.link || i.map) === linkKey(got.link) && (!w.title || wanted.length === 1 || i.title === w.title)));
   if (!fresh.length && wanted.length === 1) { // shared again with better details: improve the entry if it was never edited
     const [w] = wanted, same = state.items.filter(i => linkKey(i.link || i.map) === linkKey(got.link)), [i] = same;
-    const song = /^Song: /m, better = got.list && i.updated === i.created && w.title && (i.list !== got.list || (isAsk(i.title) && !isAsk(w.title)) || (song.test(w.note) && !song.test(i.note)) || (w.area && !i.area));
+    const song = /^Song: /m, better = got.list && i.updated === i.created && w.title && (i.list !== got.list || (isAsk(i.title) && !isAsk(w.title)) || (w.check === 'cover' && i.check !== 'cover') || (song.test(w.note) && !song.test(i.note)) || (w.area && !i.area));
     if (same.length === 1 && better) {
       if (!commit(() => Object.assign(i, w, { area: w.area || i.area }))) return '';
       const said = `${w.title.slice(0, 40)} updated`;
@@ -697,9 +726,12 @@ function saveShared(text, listId, quiet) {
       return said;
     }
   }
+  // The plain page gave one entry, and the fuller details name several: swap it, unless it was edited.
+  const single = wanted.length > 1 ? state.items.filter(i => linkKey(i.link || i.map) === linkKey(got.link)) : [], swap = single.length === 1 && single[0].updated === single[0].created && !single[0].done && !wanted.some(w => w.title === single[0].title) ? single[0].id : '';
   if (!fresh.length) { if (!quiet) toast('You already saved this one.'); return 'dup'; }
   const ok = commit(() => {
     if (!listOf(id)) state.lists.push(T('unsorted', 'Unsorted', 'star', 7, 'something', 'Detail', 'to sort', 'Done'));
+    if (swap) state.items = state.items.filter(i => i.id !== swap);
     fresh.forEach(w => state.items.push(newItem({ ...w, title: w.title || (map ? 'Place from Google Maps' : autoName(got.link, id, w.types)) })));
   }, quiet ? '' : 'Saved');
   if (!ok) return '';
@@ -922,6 +954,7 @@ const actions = {
   edit: id => itemSheet(itemOf(id)),
   watch: id => watchSheet(itemOf(id)),
   view: id => viewSheet(itemOf(id)),
+  looksright: id => { commit(() => { itemOf(id).check = ''; itemOf(id).updated = Date.now(); }); viewSheet(itemOf(id)); },
   viewdone: id => { sheet.close(); actions.toggle(id); },
   moveto: (_, btn) => { const m = $('#moves'); m.hidden = !m.hidden; if (!m.hidden) m.scrollIntoView({ block: 'nearest' }); btn.setAttribute('aria-expanded', !m.hidden); },
   move: (id, btn) => {
@@ -1025,7 +1058,7 @@ document.addEventListener('submit', e => {
     const quick = $('.quick input', app);
     if (quick && !id) quick.value = '';
     const several = picks.map(n => newItem({ ...data, title: n.title, detail: n.detail || data.detail, area: n.area || data.area }));
-    const ok = commit(() => several.length ? state.items.push(...several) : id ? Object.assign(itemOf(id), data, { updated: Date.now(), looked: itemOf(id).looked && itemOf(id).title === data.title }) : state.items.push(newItem(data)), id ? 'Saved' : `${several.length ? several.length + ' saved' : 'Saved'} to ${listOf(list).name}`);
+    const ok = commit(() => several.length ? state.items.push(...several) : id ? Object.assign(itemOf(id), data, { updated: Date.now(), check: '', looked: itemOf(id).looked && itemOf(id).title === data.title }) : state.items.push(newItem(data)), id ? 'Saved' : `${several.length ? several.length + ' saved' : 'Saved'} to ${listOf(list).name}`);
     if (ok) sheet.close(); else err('Could not save. Your phone storage may be full.');
   } else if (f.dataset.form === 'list') {
     const name = val('name');
