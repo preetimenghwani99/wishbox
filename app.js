@@ -147,6 +147,7 @@ const isMap = link => /^https:\/\/(maps\.app\.goo\.gl|goo\.gl\/maps|maps\.google
 const isReel = link => /^https:\/\/(www\.)?instagram\.com\/([\w.]+\/)?reels?\//i.test(link);
 // Instagram's own free embed, so a saved reel can be watched without leaving the app.
 const embedOf = link => { const m = link.match(/^https:\/\/(?:www\.)?instagram\.com\/(?:[\w.]+\/)?(reel|reels|p|tv)\/([\w-]+)/i); return m ? `https://www.instagram.com/${m[1].toLowerCase() === 'p' ? 'p' : 'reel'}/${m[2]}/embed/` : ''; };
+const codeOf = link => embedOf(link || '').match(/\/([\w-]+)\/embed/)?.[1] || '';
 const mapSearch = q => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q);
 // A saved location if there is one, otherwise a Google Maps search for the name.
 const mapFor = i => i.map || mapSearch([i.title, i.area, CITY].filter(Boolean).join(', '));
@@ -196,6 +197,8 @@ function load() {
   return fresh();
 }
 let state = load(), areaTimer;
+const pics = new Map(); // reel code -> its cover picture, ready to show
+let held = null; // a backup with things this phone does not have, waiting for a yes or no
 function commit(change, message) {
   const before = JSON.stringify(state);
   change();
@@ -208,9 +211,10 @@ function commit(change, message) {
     return false;
   }
   render();
+  queueBackup();
   clearTimeout(areaTimer);
   areaTimer = setTimeout(fillAreas, 1500);
-  if (message) toast(message, () => { state = JSON.parse(before); localStorage.setItem(KEY, before); render(); });
+  if (message) toast(message, () => { state = JSON.parse(before); localStorage.setItem(KEY, before); render(); queueBackup(); });
   return true;
 }
 const listOf = id => state.lists.find(l => l.id === id);
@@ -227,17 +231,32 @@ function toast(text, undo) {
 }
 
 /* ---------- Screens ---------- */
+const thumb = (i, l) => { const pic = pics.get(codeOf(i.link)); return `<span class="thumb" style="${paint(l)}">${pic ? `<img src="${pic}" alt="">` : svg(ICONS[l.icon])}</span>`; };
 const rowHtml = (i, showList) => {
   const l = listOf(i.list);
   const sub = [showList && l.name, l.areas && i.area, i.types.filter(t => l.types.includes(t)).join(', '), i.detail, i.note.split('\n')[0]].filter(Boolean).join(' · ');
   return `<div class="row ${i.done ? 'done' : ''}" style="${paint(l)}">
     <button class="check" data-do="toggle" data-id="${i.id}" aria-pressed="${i.done}" aria-label="${esc(l.done)}: ${esc(i.title)}"><span>${svg(UI.check)}</span></button>
-    <button class="body" data-do="edit" data-id="${i.id}"><b>${esc(i.title)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</button>
-    ${embedOf(i.link) ? `<button class="icon-btn" data-do="watch" data-id="${i.id}" aria-label="Watch: ${esc(i.title)}">${svg(UI.play)}</button>`
-      : i.link ? `<a class="icon-btn" href="${esc(i.link)}" target="_blank" rel="noopener noreferrer" aria-label="Open link: ${esc(i.title)}">${svg(UI.link)}</a>` : ''}
+    <button class="body" data-do="view" data-id="${i.id}">${thumb(i, l)}<span><b>${esc(i.title)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span></button>
+    ${i.link && !embedOf(i.link) ? `<a class="icon-btn" href="${esc(i.link)}" target="_blank" rel="noopener noreferrer" aria-label="Open link: ${esc(i.title)}">${svg(UI.link)}</a>` : ''}
     ${l.areas ? `<a class="icon-btn" href="${esc(mapFor(i))}" target="_blank" rel="noopener noreferrer" aria-label="Open ${esc(i.title)} in Google Maps">${svg(ICONS.pin)}</a>` : ''}
   </div>`;
 };
+/* The newest things, so it is easy to see where a shared reel went. Several titles from one reel make one card. */
+function recentHtml() {
+  const groups = new Map();
+  for (const i of state.items.filter(i => !i.done && i.created > Date.now() - 7 * 864e5).sort((a, b) => b.created - a.created)) {
+    const key = i.link ? i.list + ' ' + (embedOf(i.link) || i.link) : i.id;
+    groups.set(key, [...(groups.get(key) || []), i]);
+  }
+  const cards = [...groups.values()].slice(0, 8).map(g => {
+    const [i] = g, l = listOf(i.list), many = g.length > 1;
+    return `<button class="card" data-do="${many ? 'go' : 'view'}" data-id="${many ? l.id : i.id}">${thumb(i, l)}<span><b>${esc(many ? `${g.length} from one reel` : i.title)}</b><small>${esc(l.name)}</small></span></button>`;
+  });
+  return cards.length ? `<h2 class="mini">Just added</h2><div class="scroll recent">${cards.join('')}</div>` : '';
+}
+const heldHtml = () => held ? `<div class="notice"><b>Backup found</b><span>Your backup has ${held.missing} saved ${held.missing === 1 ? 'thing that is' : 'things that are'} not on this phone. Put ${held.missing === 1 ? 'it' : 'them'} back?</span>
+  <div><button class="primary" data-do="putback">Put back</button><button class="second" data-do="skipback">No, leave out</button></div></div>` : '';
 const route = () => location.hash.slice(1);
 
 function render() {
@@ -251,6 +270,7 @@ function render() {
       <button class="icon-btn" data-do="pick" aria-label="Pick something for me">${svg(UI.dice)}</button>
       <button class="icon-btn" data-do="go" data-id="search" aria-label="Search">${svg(UI.search)}</button>
       <button class="icon-btn" data-do="settings" aria-label="Backup and settings">${svg(UI.more)}</button></header>
+    ${heldHtml()}${recentHtml()}
     <div class="tiles">${state.lists.map(l => {
       const n = openIn(l.id).length;
       return `<button class="tile" style="${paint(l)}" data-do="go" data-id="${l.id}"><span class="name">${esc(l.name)}</span>
@@ -578,6 +598,22 @@ function pickSheet(listId, notId) {
     ${all.length > 1 ? `<button class="primary" data-do="pick" data-id="${listId || ''}" data-not="${i.id}">Pick another</button>` : ''}</div>`);
 }
 
+/* What a tap on something opens. Editing is one step further in. */
+function viewSheet(i) {
+  const l = listOf(i.list), pic = pics.get(codeOf(i.link)), reel = embedOf(i.link);
+  const tags = [l.name, l.areas && i.area, ...i.types.filter(t => l.types.includes(t))].filter(Boolean);
+  openSheet(i.title, `<div class="stack view" style="${paint(l)}">
+    ${pic ? `<button class="cover" data-do="watch" data-id="${i.id}" aria-label="Play the reel here"><img src="${pic}" alt="">${svg(UI.play)}</button>` : `<span class="plate">${art(l.icon)}</span>`}
+    ${i.detail ? `<p class="by">${esc(i.detail)}</p>` : ''}
+    <div class="tags">${tags.map((t, k) => `<span class="${k ? '' : 'on'}">${esc(t)}</span>`).join('')}</div>
+    ${reel ? `<a class="primary" href="${esc(i.link)}" target="_blank" rel="noopener noreferrer">Watch on Instagram</a>` : i.link ? `<a class="primary" href="${esc(i.link)}" target="_blank" rel="noopener noreferrer">Open link</a>` : ''}
+    <div class="pair">${l.areas ? `<a class="second" href="${esc(mapFor(i))}" target="_blank" rel="noopener noreferrer">${svg(ICONS.pin)}Map</a>` : ''}
+      <button class="second" data-do="viewdone" data-id="${i.id}">${i.done ? 'Move back' : svg(UI.check) + esc(l.done)}</button></div>
+    ${i.note ? `<p class="note">${esc(i.note.replace(/\n[\s.•_-]*(?=\n|$)/g, ''))}</p>` : ''}
+    <div class="pair"><button class="plain" data-do="moveto" data-id="${i.id}">Wrong list? Move it</button><button class="plain" data-do="edit" data-id="${i.id}">Edit</button></div>
+    <div class="chips" id="moves" hidden>${state.lists.filter(x => x !== l && x.id !== 'unsorted').map(x => `<button class="chip" data-do="move" data-id="${i.id}" data-to="${x.id}">${svg(ICONS[x.icon])}${esc(x.name)}</button>`).join('')}</div></div>`);
+}
+
 function watchSheet(i) {
   openSheet(i.title, `<div class="stack"><iframe class="reel" src="${esc(embedOf(i.link))}" title="Instagram: ${esc(i.title)}" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen></iframe>
     ${navigator.onLine ? '' : '<p class="error">You are offline. Reels need internet to play.</p>'}
@@ -586,10 +622,11 @@ function watchSheet(i) {
 sheet.addEventListener('close', () => { if (!sheet.open) sheet.innerHTML = ''; }); // also stops a playing reel
 
 function settingsSheet() {
-  openSheet('Your data', `<div class="stack"><p class="soft">Your lists are stored only on this phone. If you lose the phone, remove the app or clear its data, your lists go too. Save a backup file now and then.</p>
+  openSheet('Your data', `<div class="stack"><p class="soft">${localStorage.getItem(INBOX_KEY) ? `Your lists are on this phone, and a copy is saved in your private GitHub inbox whenever something changes. ${esc(backupSays())}` : 'Your lists are stored only on this phone. If you lose the phone, remove the app or clear its data, your lists go too. Turn on automatic saving below and a copy is kept for you.'}</p>
     <p class="soft">If a saved place has no area, its name is looked up on OpenStreetMap to find it.</p>
-    <button class="primary" data-do="backup">Save a backup</button>
-    <button class="second" data-do="restore">Restore from a backup</button>
+    ${localStorage.getItem(INBOX_KEY) ? '<button class="primary" data-do="getbackup">Restore from automatic backup</button>' : ''}
+    <button class="second" data-do="backup">Save a backup file</button>
+    <button class="second" data-do="restore">Restore from a file</button>
     <h2>Automatic saving</h2>
     ${localStorage.getItem(INBOX_KEY) ? `<p class="soft">On. Reels you share with the Shortcut are collected from your private inbox when you open Wishbox.</p>
       <button class="second" data-do="checkinbox">Check inbox now</button><button class="danger" data-do="disconnect">Turn off</button>`
@@ -618,6 +655,9 @@ async function restore(file) {
   try { d = clean(JSON.parse(await file.text())); } catch { /* handled below */ }
   sheet.close();
   if (!d) return toast('That file is not a Wishbox backup.');
+  merge(d);
+}
+function merge(d) {
   // Merge: nothing already on the phone is removed, and the newer copy of an item wins.
   commit(() => {
     for (const l of d.lists) if (!listOf(l.id)) state.lists.push(l);
@@ -704,7 +744,7 @@ const INBOX = 'https://api.github.com/repos/preetimenghwani99/wishbox-inbox', IN
 const NEW_KEY = 'https://github.com/settings/personal-access-tokens/new?name=Wishbox&description=Lets+Wishbox+collect+shared+reels&expires_in=365&contents=write';
 async function inbox(path, options = {}, type = 'json') {
   const res = await fetch(INBOX + path, { cache: 'no-store', ...options, headers: {
-    Authorization: 'Bearer ' + localStorage.getItem(INBOX_KEY), Accept: `application/vnd.github.${type === 'text' ? 'raw+' : ''}json` } });
+    Authorization: 'Bearer ' + localStorage.getItem(INBOX_KEY), Accept: `application/vnd.github.${type === 'json' ? '' : 'raw+'}json` } });
   if (!res.ok) throw Object.assign(new Error('inbox'), { status: res.status });
   return res[type]();
 }
@@ -733,14 +773,105 @@ async function collect(tell) {
     else if (e.status === 403 || e.status === 404) toast('That key cannot open your inbox. Check it was made for wishbox-inbox.');
     else if (tell) toast('Could not reach your inbox. Try again in a moment.');
   } finally { collecting = false; }
-  if (saved.length && !tell && !waiting) { // the inbox helper sends the song and tagged place a little later
-    waiting = true;
-    for (const s of [25, 50, 90]) setTimeout(() => { if (s === 90) waiting = false; if (!document.hidden) collect(); }, s * 1000);
-  }
+  if (saved.length && !tell) lookAgain(); // the inbox helper sends the song, tagged place and picture a little later
   if (saved.length) toast(saved.length === 1 ? saved[0] : `${saved.length} shared reels sorted and saved`);
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden) collect(); });
-window.addEventListener('online', () => collect());
+function lookAgain() {
+  if (waiting) return;
+  waiting = true;
+  for (const s of [25, 50, 90]) setTimeout(() => { if (s === 90) waiting = false; if (!document.hidden) collect().then(fetchPics); }, s * 1000);
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) collect().then(fetchPics).then(saveBackup); });
+
+/* ---------- Cover pictures ---------- */
+/* The inbox helper saves each reel's cover as pics/<reel code>.jpg. Copies are kept on this phone so they show offline. */
+const picStore = (mode, use) => new Promise((ok, no) => {
+  const open = indexedDB.open('wishbox', 1);
+  open.onupgradeneeded = () => open.result.createObjectStore('pics');
+  open.onerror = () => no(open.error);
+  open.onsuccess = () => {
+    const tx = open.result.transaction('pics', mode), req = use(tx.objectStore('pics'));
+    tx.oncomplete = () => { ok(req.result); open.result.close(); };
+    tx.onerror = tx.onabort = () => { no(tx.error); open.result.close(); };
+  };
+});
+const showPic = (code, data) => pics.set(code, URL.createObjectURL(new Blob([data], { type: 'image/jpeg' })));
+const redraw = () => { if (!sheet.open && route() !== 'search') render(); };
+async function loadPics() {
+  try {
+    const [codes, data] = [await picStore('readonly', s => s.getAllKeys()), await picStore('readonly', s => s.getAll())];
+    codes.forEach((c, n) => showPic(c, data[n]));
+    if (codes.length) redraw();
+  } catch { /* pictures are only decoration */ }
+}
+/* Ask the helper about a reel that did not come through the Shortcut. "Picture" means only the cover is wanted. */
+const ask = (link, only) => inbox(`/contents/${codeOf(link)}.link`, { method: 'PUT', body: JSON.stringify({ message: (only ? 'Picture ' : '') + embedOf(link).replace(/embed\/$/, ''), content: btoa('Wishbox') }) });
+let fetching = false;
+async function fetchPics() {
+  const wanted = new Map(state.items.filter(i => codeOf(i.link) && !pics.has(codeOf(i.link))).map(i => [codeOf(i.link), i]));
+  if (fetching || !wanted.size || !navigator.onLine || !localStorage.getItem(INBOX_KEY)) return;
+  fetching = true;
+  try {
+    const there = new Set((await inbox('/contents/pics').catch(e => { if (e.status === 404) return []; throw e; })).map(f => f.name));
+    let got = 0, asked = {};
+    try { asked = JSON.parse(localStorage.getItem('wishbox.asked')) || {}; } catch { /* start again */ }
+    for (const code of wanted.keys()) if (there.has(code + '.jpg')) {
+      const data = await (await inbox(`/contents/pics/${code}.jpg`, {}, 'blob')).arrayBuffer();
+      showPic(code, data);
+      got++;
+      await picStore('readwrite', s => s.put(data, code)).catch(() => {});
+    }
+    if (got) redraw();
+    const missing = [...wanted].filter(([c, i]) => !there.has(c + '.jpg') && !asked[c] && i.created < Date.now() - 3e5).slice(0, 5);
+    for (const [c, i] of missing) {
+      await ask(i.link, true).catch(e => { if (![409, 422].includes(e.status)) throw e; });
+      asked[c] = Date.now();
+      localStorage.setItem('wishbox.asked', JSON.stringify(asked));
+    }
+    if (missing.length) lookAgain();
+  } catch { /* tried again next time */ } finally { fetching = false; }
+}
+
+/* ---------- Automatic backup ---------- */
+/* A copy of the lists goes to backup/wishbox.json in the private inbox a few seconds after any change. GitHub keeps the earlier copies.
+   A phone that has never seen the backup reads it first, so a new, empty phone can never overwrite it. */
+const BACKUP = 'wishbox.backup', DIRTY = 'wishbox.dirty';
+let backing = false, backupTimer, held0 = '';
+const known = sha => localStorage.setItem(BACKUP, JSON.stringify({ sha, at: Date.now() }));
+const lastBackup = () => { try { return JSON.parse(localStorage.getItem(BACKUP)); } catch { return null; } };
+const backupSays = () => { const b = lastBackup(); return !b ? 'The first copy has not been saved yet.' : localStorage.getItem(DIRTY) ? 'The latest change is still waiting to be copied.' : `Last saved ${new Date(b.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}.`; };
+function queueBackup(wait = 3000) {
+  localStorage.setItem(DIRTY, '1');
+  clearTimeout(backupTimer);
+  backupTimer = setTimeout(saveBackup, wait);
+}
+async function readBackup() {
+  const file = (await inbox('/contents/backup').catch(e => { if (e.status === 404) return []; throw e; })).find(f => f.name === 'wishbox.json');
+  return file ? { sha: file.sha, d: clean(JSON.parse(await inbox('/contents/backup/wishbox.json', {}, 'text'))) } : null;
+}
+async function saveBackup() {
+  if (backing || held || !localStorage.getItem(INBOX_KEY) || !navigator.onLine) return;
+  let sha = lastBackup()?.sha;
+  if (sha && !localStorage.getItem(DIRTY)) return;
+  backing = true;
+  try {
+    if (!sha) {
+      const old = await readBackup(), missing = old?.d?.items.filter(i => !itemOf(i.id)).length;
+      if (missing) { held = { d: old.d, missing }; held0 = old.sha; redraw(); return; }
+      if (!old && !state.items.length) return;
+      sha = old?.sha;
+    }
+    const text = JSON.stringify(state), bytes = new TextEncoder().encode(text);
+    let raw = '';
+    for (let n = 0; n < bytes.length; n += 8192) raw += String.fromCharCode(...bytes.subarray(n, n + 8192));
+    const res = await inbox('/contents/backup/wishbox.json', { method: 'PUT', body: JSON.stringify({ message: 'Backup [skip ci]', content: btoa(raw), sha }) });
+    known(res.content.sha);
+    if (JSON.stringify(state) === text) localStorage.removeItem(DIRTY); else queueBackup();
+  } catch (e) {
+    if (e.status === 409 || e.status === 422) { localStorage.removeItem(BACKUP); queueBackup(8000); } // the copy there is not the one we knew: look at it first
+  } finally { backing = false; }
+}
+window.addEventListener('online', () => collect().then(fetchPics).then(saveBackup));
 
 /* ---------- Actions ---------- */
 let cameFromHome = false;
@@ -757,7 +888,8 @@ const actions = {
       itemSheet({ list: id });
       return err('No link was pasted. Copy one first, or press and hold in the Link box and choose Paste.');
     }
-    saveShared(text, id);
+    if (saveShared(text, id) === 'dup' || !localStorage.getItem(INBOX_KEY) || !codeOf(openShared(text).link)) return;
+    ask(openShared(text).link, !!id).then(lookAgain, () => {}); // the helper adds the song, place and picture
   },
   type: (id, btn) => { filters[id].type = btn.dataset.value; render(); },
   asone: () => { found = []; $('#found').remove(); $('#namebox').hidden = false; },
@@ -779,6 +911,21 @@ const actions = {
   },
   edit: id => itemSheet(itemOf(id)),
   watch: id => watchSheet(itemOf(id)),
+  view: id => viewSheet(itemOf(id)),
+  viewdone: id => { sheet.close(); actions.toggle(id); },
+  moveto: (_, btn) => { const m = $('#moves'); m.hidden = !m.hidden; if (!m.hidden) m.scrollIntoView({ block: 'nearest' }); btn.setAttribute('aria-expanded', !m.hidden); },
+  move: (id, btn) => {
+    const i = itemOf(id), l = listOf(btn.dataset.to), text = [i.title, i.note].join('\n');
+    sheet.close();
+    commit(() => { i.list = l.id; i.types = typesIn(l, text); if (l.areas) i.area ||= areaIn(text); i.updated = Date.now(); }, `Moved to ${l.name}`);
+  },
+  putback: () => { const d = held.d; held = null; merge(d); known(held0); fetchPics(); },
+  skipback: () => { held = null; known(held0); render(); queueBackup(); },
+  getbackup: async () => {
+    sheet.close();
+    try { const d = await readBackup(); if (d) merge(d.d); else toast('There is no backup in your inbox yet.'); }
+    catch { toast('Could not reach your backup. Try again in a moment.'); }
+  },
   newlist: () => listSheet(),
   editlist: id => listSheet(listOf(id)),
   settings: settingsSheet,
@@ -842,7 +989,7 @@ document.addEventListener('submit', e => {
     if (!/^github_pat_\w{20,}$/.test(val('key'))) return err('That does not look like a GitHub access key. It starts with github_pat_');
     localStorage.setItem(INBOX_KEY, val('key'));
     sheet.close();
-    collect(true);
+    collect(true).then(fetchPics).then(saveBackup);
   } else if (f.dataset.form === 'quick') {
     const { title, link } = splitLink(val('title'));
     if (!title && !link) return;
@@ -916,11 +1063,12 @@ function splitOld() {
 }
 resort();
 splitOld();
-collect().then(fillAreas);
+loadPics();
+collect().then(fetchPics).then(saveBackup).then(fillAreas);
 navigator.storage?.persist?.(); // ask the phone not to clear this data
 /* Pick up a new version by itself, but never while something is being typed or collected. */
 let stale = false;
-const refresh = () => { if (stale && !collecting && !sheet.open && !$('.quick input', app)?.value) location.reload(); };
+const refresh = () => { if (stale && !collecting && !backing && !fetching && !sheet.open && !$('.quick input', app)?.value) location.reload(); };
 if ('serviceWorker' in navigator) {
   let had = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange', () => { stale ||= had; had = true; refresh(); });

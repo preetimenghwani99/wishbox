@@ -156,3 +156,34 @@ label select { margin-top: 6px; font-size: 16px; font-weight: 400; }
 .plain { min-height: 44px; padding: 0 4px; color: var(--soft); text-decoration: underline; }
 a.plain { display: flex; align-items: center; }
 .stack h2 { margin-top: 10px; font-size: 19px; }
+
+
+/* Pictures, the page for one entry, and Just added */
+.thumb { width: 52px; height: 52px; flex: none; border-radius: 14px; overflow: hidden; background: var(--c); color: var(--ink); display: grid; place-items: center; }
+.thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.body { display: flex; align-items: center; gap: 12px; padding: 10px 4px; }
+.body > span:last-child { min-width: 0; flex: 1; }
+.body small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.row.done .thumb { opacity: .55; }
+.mini { font-size: 15px; color: var(--soft); margin-bottom: 6px; }
+.recent { margin-bottom: 16px; }
+.card { flex: none; width: 220px; display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 20px; background: var(--raised); text-align: left; }
+.card:active { background: var(--line); }
+.card > span:last-child { min-width: 0; flex: 1; }
+.card b { font-size: 15px; line-height: 1.25; font-weight: 600; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.card small { display: block; font-size: 13px; color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cover { position: relative; padding: 0; border-radius: 22px; overflow: hidden; }
+.cover img { display: block; width: 100%; height: min(38dvh, 300px); object-fit: cover; }
+.cover svg { position: absolute; inset: 0; margin: auto; width: 68px; height: 68px; color: #fff; stroke-width: 1.2; fill: rgb(12 9 40 / .45); }
+.view .plate { display: grid; place-items: center; }
+.view .by { font-size: 17px; }
+.view .primary { text-decoration: none; }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.tags span { padding: 4px 12px; border-radius: 14px; background: var(--raised); font-size: 14px; }
+.tags .on { background: var(--c); color: var(--ink); font-weight: 700; }
+.pair { display: flex; gap: 10px; justify-content: space-between; }
+.pair .second { flex: 1; gap: 8px; }
+.note { white-space: pre-line; overflow-wrap: anywhere; color: var(--soft); font-size: 15px; max-height: 190px; overflow-y: auto; }
+.notice { display: grid; gap: 8px; background: var(--raised); border-radius: 20px; padding: 16px; margin-bottom: 16px; }
+.notice div { display: flex; gap: 10px; }
+.notice .primary, .notice .second { flex: 1; min-height: 48px; padding: 0 12px; }
