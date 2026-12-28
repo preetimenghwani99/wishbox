@@ -639,7 +639,7 @@ function saveShared(text, listId, quiet) {
   const fresh = wanted.filter(w => !state.items.some(i => linkKey(i.link || i.map) === linkKey(got.link) && (!w.title || wanted.length === 1 || i.title === w.title)));
   if (!fresh.length && wanted.length === 1) { // shared again with better details: improve the entry if it was never edited
     const [w] = wanted, same = state.items.filter(i => linkKey(i.link || i.map) === linkKey(got.link)), [i] = same;
-    const song = /^Song: /m, better = got.list && (i.list === got.list || i.list === 'unsorted') && i.updated === i.created && w.title && (i.list === 'unsorted' || (song.test(w.note) && !song.test(i.note)) || (w.area && !i.area));
+    const song = /^Song: /m, better = got.list && i.updated === i.created && w.title && (i.list !== got.list || (song.test(w.note) && !song.test(i.note)) || (w.area && !i.area));
     if (same.length === 1 && better) {
       if (!commit(() => Object.assign(i, w, { area: w.area || i.area }))) return '';
       const said = `${w.title.slice(0, 40)} updated`;
