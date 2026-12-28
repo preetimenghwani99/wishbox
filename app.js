@@ -1,6 +1,6 @@
 'use strict';
 /* Wishbox: lists are kept in this phone's own storage.
-   The one thing looked up online is the name of a saved place with no area, using OpenStreetMap's free search (Photon).
+   Two things are looked up online: the name of a saved place with no area, using OpenStreetMap's free search (Photon), and the title of a book, using Open Library.
    If automatic saving is turned on, the app also collects shared reels from the owner's private GitHub inbox. */
 
 const KEY = 'wishbox.v1', OLD_KEY = 'someday.v1'; // the app was first called Someday
@@ -80,22 +80,25 @@ const T = (id, name, icon, color, noun, detail, todo, done, types = [], areas = 
 const AREAS = ['Banashankari', 'Basavanagudi', 'Bellandur', 'BTM Layout', 'Church Street', 'Domlur', 'Electronic City', 'Frazer Town', 'Hebbal', 'HSR Layout', 'Indiranagar', 'Jayanagar', 'JP Nagar', 'Kalyan Nagar', 'Kammanahalli', 'Koramangala', 'Malleshwaram', 'Marathahalli', 'MG Road', 'Rajajinagar', 'Sadashivanagar', 'Sarjapur Road', 'Ulsoor', 'Whitefield', 'Yelahanka',
   'Ashok Nagar', 'Bannerghatta Road', 'Basaveshwaranagar', 'Benson Town', 'Brigade Road', 'Brookefield', 'Cooke Town', 'Cox Town', 'Cunningham Road', 'CV Raman Nagar', 'Devanahalli', 'Hennur', 'Kanakapura Road', 'KR Puram', 'Lavelle Road', 'Mahadevapura', 'Nagarbhavi', 'Old Airport Road', 'Residency Road', 'Richmond Town', 'RR Nagar', 'RT Nagar', 'Sahakar Nagar', 'Seshadripuram', 'Shivajinagar', 'St Marks Road', 'Thanisandra', 'Vasanth Nagar', 'Vijayanagar', 'Yeshwanthpur'];
 const CITY = 'Bangalore';
+const BOOK_TYPES = ['Psychology', 'Self-help', 'Relationships', 'Money and business', 'Biographies and memoirs', 'History', 'Spirituality', 'Fiction', 'Romance', 'Mystery and thriller', 'Fantasy and sci-fi', 'Non-fiction', 'Audiobooks'];
+const FILM_TYPES = ['Feel-good', 'Comedy', 'Romance', 'Action', 'Thriller and mystery', 'Drama', 'Sci-fi and fantasy', 'Horror', 'Animation', 'True stories and documentaries'];
+const DANCE_TYPES = ['Semi-classical', 'Bollywood', 'Tamil and Telugu', 'Contemporary', 'Classical', 'Hip-hop', 'Folk', 'Salsa'];
 const START = [
-  T('books', 'Books', 'book', 0, 'a book', 'Author', 'to read', 'Read', ['Psychology', 'Fiction', 'Non-fiction', 'Audiobooks']),
+  T('books', 'Books', 'book', 0, 'a book', 'Author', 'to read', 'Read', BOOK_TYPES),
   T('food', 'Restaurants and cafes', 'cup', 2, 'a restaurant or cafe', 'What to order', 'to try', 'Tried',
     ['Cafes', 'North Indian', 'South Indian', 'Pan Asian', 'Italian', 'Chinese', 'Mexican', 'Middle Eastern', 'Continental', 'Desserts', 'Live music'], true),
   T('podcasts', 'Podcasts', 'mic', 3, 'a podcast', 'Host or episode', 'to hear', 'Listened'),
   T('movies', 'Movies', 'film', 4, 'a movie', 'Where to watch', 'to watch', 'Watched',
-    ['Feel-good', 'Comedy', 'Romance', 'Action', 'Thriller and mystery', 'Drama', 'Sci-fi and fantasy', 'Horror', 'Animation', 'True stories and documentaries']),
+    FILM_TYPES),
   T('songs', 'Songs to sing', 'sing', 5, 'a song', 'Singer or movie', 'to sing', 'Learned',
     ['Bollywood', 'Old classics', 'Ghazals and Sufi', 'Classical', 'Duets', 'English', 'Regional']),
   T('dance', 'Dance moves', 'dance', 6, 'a dance move', 'Song', 'to learn', 'Learned',
-    ['Semi-classical', 'Bollywood', 'Contemporary', 'Classical', 'Hip-hop', 'Folk', 'Salsa']),
+    DANCE_TYPES),
   T('activities', 'Activities to do', 'tent', 1, 'an activity', 'What or when', 'to do', 'Done',
     ['Workshops', 'Arts and crafts', 'Outdoors', 'Adventure', 'Sports', 'Games', 'Shows and events', 'Day trips'], true),
 ];
 const IDEAS = [
-  T('shows', 'Shows', 'tv', 7, 'a show', 'Where to watch', 'to watch', 'Watched'),
+  T('shows', 'Shows', 'tv', 7, 'a show', 'Where to watch', 'to watch', 'Watched', FILM_TYPES),
   T('recipes', 'Recipes', 'pot', 2, 'a recipe', 'Cuisine or source', 'to cook', 'Cooked'),
   T('gifts', 'Gift ideas', 'gift', 5, 'a gift idea', 'Who is it for?', 'to give', 'Given'),
   T('skills', 'Skills', 'bulb', 4, 'a skill', 'How to learn it', 'to learn', 'Learned'),
@@ -124,14 +127,15 @@ const TYPE_WORDS = {
   'Middle Eastern': /shawarma|lebanese|arabic|turkish|hummus|falafel/i, 'Continental': /european|burger|steak/i,
   'Desserts': /dessert|\bcakes?\b|ice ?cream|gelato|pastr(?:y|ies)|waffle|croissant|bakery/i, 'Live music': /live (?:band|gig|jazz|performance)|acoustic night|jazz bar/i,
   'Semi-classical': /semi.?classical|kathak fusion/i, 'Classical': /(?<!semi.?)classical|kathak|bharat ?a?natyam|odissi|kuchipudi|hindustani|carnatic/i,
-  'Bollywood': /bollywood|hindi song|tauba tauba/i, 'Contemporary': /lyrical/i, 'Folk': /garba|bhangra|dandiya|ghoomar|lavani/i, 'Salsa': /bachata/i,
-  'Ghazals and Sufi': /ghazal|sufi|qawwali/i, 'Old classics': /old song|retro|kishore kumar|lata mangeshkar|\brafi\b/i, 'Duets': /duet/i, 'Regional': /tamil|telugu|kannada|malayalam|marathi|punjabi/i,
+  'Bollywood': /bollywood|hindi song|tauba tauba/i, 'Tamil and Telugu': /tamil|telugu|kollywood|tollywood|[\u0B80-\u0BFF\u0C00-\u0C7F]{3}/i, 'Contemporary': /lyrical/i, 'Folk': /garba|bhangra|dandiya|ghoomar|lavani/i, 'Salsa': /bachata/i,
+  'Ghazals and Sufi': /ghazal|sufi|qawwali/i, 'Old classics': /old song|retro|kishore kumar|lata mangeshkar|\brafi\b/i, 'Duets': /duet/i, 'Regional': /tamil|telugu|kannada|malayalam|marathi|punjabi|[\u0B80-\u0D7F]{3}/i,
   'Feel-good': /feel.?good|heart.?warming|comfort (?:movie|film|watch)/i, 'Romance': /romantic|rom.?com|love story/i, 'Comedy': /comedies|funny|hilarious/i,
   'Thriller and mystery': /thriller|myster(?:y|ies)|suspense|whodunit/i, 'Sci-fi and fantasy': /sci.?fi|fantasy/i, 'True stories and documentaries': /true story|documentar|biopic/i,
   'Arts and crafts': /pottery|painting|paint (?:and|&|n) sip|tufting|candle.?making|\bcrafts?\b/i, 'Outdoors': /\btrek|\bhik(?:e|es|ing)\b|\bcamp(?:ing|site)\b|\blakes?\b|\bnature\b/i,
   'Adventure': /kayak|rafting|zip.?lin|rock climbing|bouldering|scuba|paraglid|skydiv|go.?kart/i, 'Sports': /pickleball|badminton|archery|skating|\bcricket\b|\bfootball\b|\btennis\b|horse.?riding/i,
   'Games': /bowling|escape room|board ?game|arcade|laser tag|paintball|trampoline/i, 'Shows and events': /stand.?up comedy|open mic|museum|exhibition|flea market|\bevents?\b/i, 'Day trips': /weekend getaway/i,
-  'Psychology': /psycholog|mindset|habits/i, 'Audiobooks': /audible/i,
+  'Psychology': /psycholog|mindset|habits/i, 'Audiobooks': /audible/i, 'Self-help': /self.?(?:help|improvement|growth)|personal (?:growth|development)|productivity/i, 'Money and business': /personal finance|\binvest(?:ing|ment|or)|\bwealth|entrepreneur|\bbusiness books?\b/i,
+  'Biographies and memoirs': /biograph|memoir/i, 'Spirituality': /spiritual/i, 'Mystery and thriller': /thriller|whodunit|murder myster/i, 'Fantasy and sci-fi': /\bfantasy\b|sci.?fi/i,
 };
 const AREA_ALSO = { 'HSR Layout': ['HSR'], 'BTM Layout': ['BTM'], 'Malleshwaram': ['Malleswaram'], 'Ulsoor': ['Halasuru'], 'Koramangala': ['Kormangala'], 'Sarjapur Road': ['Sarjapur', 'Sarjapura'], 'Electronic City': ['Ecity', 'E-city'], 'JP Nagar': ['J P Nagar', 'J.P. Nagar'], 'MG Road': ['M G Road', 'M.G. Road'], 'Marathahalli': ['Marathalli'], 'Vasanth Nagar': ['Vasant Nagar'], 'Domlur': ['Domluru'], 'Kalyan Nagar': ['Kalyanagar'], 'Ashok Nagar': ['Ashokanagar'], 'RR Nagar': ['Rajarajeshwari Nagar'], 'Brookefield': ['Brookfield'] };
 
@@ -168,11 +172,11 @@ function clean(d) {
   const items = d.items.filter(i => i && okId(i.id) && ids.has(i.list) && str(i.title, 300).trim()).map(i => ({
     id: i.id, list: i.list, title: str(i.title, 300), detail: str(i.detail, 300), note: str(i.note, 5000),
     types: strs(i.types, 40), area: str(i.area, 60), map: safeLink(i.map),
-    link: safeLink(i.link), done: !!i.done, looked: !!i.looked, check: ['cover', 'none'].includes(i.check) ? i.check : '', created: +i.created || 0, updated: +i.updated || 0,
+    link: safeLink(i.link), done: !!i.done, looked: !!i.looked, typed: !!i.typed, check: ['cover', 'none'].includes(i.check) ? i.check : '', created: +i.created || 0, updated: +i.updated || 0,
   }));
-  return { v: [2, 3].includes(d.v) ? d.v : 1, lists, items };
+  return { v: [2, 3, 4].includes(d.v) ? d.v : 1, lists, items };
 }
-const fresh = () => ({ v: 3, lists: START.map(l => ({ ...l })), items: [] });
+const fresh = () => ({ v: 4, lists: START.map(l => ({ ...l })), items: [] });
 /* The Unsorted list is only there while something is in it. */
 const tidyLists = d => { d.lists = d.lists.filter(l => l.id !== 'unsorted' || l.name !== 'Unsorted' || d.items.some(i => i.list === 'unsorted')); return d; };
 function upgrade(d) { // new lists are given once to people who already have lists: version 2 Songs to sing, version 3 Activities to do
@@ -184,7 +188,13 @@ function upgrade(d) { // new lists are given once to people who already have lis
     const at = d.lists.findIndex(l => l.id === 'unsorted');
     d.lists.splice(at < 0 ? d.lists.length : at, 0, { ...START.find(l => l.id === 'activities') });
   }
-  d.v = 3;
+  if (d.v < 4) { // version 4: more kinds of books and dances, unless the owner changed the types themselves
+    const books = d.lists.find(l => l.id === 'books');
+    if (books?.types.join() === 'Psychology,Fiction,Non-fiction,Audiobooks') books.types = [...BOOK_TYPES];
+    const dance = d.lists.find(l => l.id === 'dance');
+    if (dance?.types.join() === DANCE_TYPES.filter(t => t !== 'Tamil and Telugu').join()) dance.types = [...DANCE_TYPES];
+  }
+  d.v = 4;
   return tidyLists(d);
 }
 function load() {
@@ -213,7 +223,7 @@ function commit(change, message) {
   render();
   queueBackup();
   clearTimeout(areaTimer);
-  areaTimer = setTimeout(fillAreas, 1500);
+  areaTimer = setTimeout(() => { fillAreas(); fillTypes(); }, 1500);
   if (message) toast(message, () => { state = JSON.parse(before); localStorage.setItem(KEY, before); render(); queueBackup(); });
   return true;
 }
@@ -232,7 +242,7 @@ function toast(text, undo) {
 
 /* ---------- Screens ---------- */
 const thumb = (i, l) => { const pic = pics.get(codeOf(i.link)); return `<span class="thumb" style="${paint(l)}">${pic ? `<img src="${pic}" alt="">` : svg(ICONS[l.icon])}</span>`; };
-const CHECKS = { cover: 'Read from the picture, please check', none: 'Name not found, watch the reel' };
+const CHECKS = { cover: 'Read from the reel, please check', none: 'Name not found, watch the reel' };
 const rowHtml = (i, showList) => {
   const l = listOf(i.list);
   const sub = [CHECKS[i.check], showList && l.name, l.areas && i.area, i.types.filter(t => l.types.includes(t)).join(', '), i.detail, i.note.split('\n')[0]].filter(Boolean).join(' · ');
@@ -286,7 +296,8 @@ const filters = {}; // what each list is currently narrowed to: { type, area }
 const matches = (i, f) => (!f.type || i.types.includes(f.type)) && (!f.area || i.area === f.area);
 function filterHtml(l, mine, f) {
   const areas = [...new Set(mine.map(i => i.area).filter(Boolean))].sort();
-  return `${l.types.length ? `<div class="scroll" role="group" aria-label="Type" style="${paint(l)}">${['', ...l.types].map(t =>
+  const used = l.types.filter(t => t === f.type || mine.some(i => i.types.includes(t))); // a tab for every type that has something in it
+  return `${used.length ? `<div class="scroll" role="group" aria-label="Type" style="${paint(l)}">${['', ...used].map(t =>
     `<button class="chip" data-do="type" data-id="${l.id}" data-value="${esc(t)}" aria-pressed="${t === f.type}">${esc(t || 'All')}</button>`).join('')}</div>` : ''}
     ${l.areas ? `<label class="area ${f.area ? 'on' : ''}" style="${paint(l)}">${svg(ICONS.pin)}<span>Area</span><select data-area="${l.id}"><option value="">All areas</option>${areas.map(a =>
       `<option value="${esc(a)}" ${a === f.area ? 'selected' : ''}>${esc(a)} (${mine.filter(i => i.area === a).length})</option>`).join('')}${areas.length ? '' : '<option disabled>Areas you save will show here</option>'}</select></label>` : ''}`;
@@ -383,8 +394,9 @@ function openShared(text) {
   }
   if (!page || !/<(meta|div|html)/i.test(page)) return { link: splitLink(text).link, words: raw ? text.replace(raw, ' ').trim() : text.trim() };
   const doc = new DOMParser().parseFromString(page, 'text/html'); // inert: runs nothing, loads nothing
-  const cover = [...doc.querySelectorAll('.CoverText p')].map(p => ({ text: p.textContent.trim(), conf: +p.dataset.conf, y: +p.dataset.y, h: +p.dataset.h }));
-  const coverBooks = [...doc.querySelectorAll('.CoverBooks p')].map(p => ({ title: p.textContent.trim(), detail: p.dataset.by || '' })).filter(b => b.title);
+  const cover = [...doc.querySelectorAll('.CoverText p')].map(p => ({ text: p.textContent.trim(), conf: +p.dataset.conf, y: +p.dataset.y, h: +p.dataset.h, seen: +p.dataset.seen, video: p.dataset.from === 'video' }));
+  const kind = doc.querySelector('.CoverTitles')?.dataset.kind || '';
+  const seenTitles = [...doc.querySelectorAll('.CoverTitles p')].map(p => ({ title: p.textContent.trim(), detail: p.dataset.by || '' })).filter(b => b.title);
   const user = doc.querySelector('.UsernameText')?.textContent.trim();
   if (user) { // Instagram's player page: creator, caption, song and tagged place
     const box = doc.querySelector('.Caption')?.cloneNode(true);
@@ -392,7 +404,7 @@ function openShared(text) {
     box?.querySelectorAll('br').forEach(e => e.replaceWith('\n'));
     const place = doc.querySelector('.Location')?.textContent.trim() || '';
     const audio = [...doc.querySelectorAll('.HeaderSecondaryContent > span:not(.LocationAndSponsor)')].map(e => e.textContent.trim()).find(t => t.includes(' · ')) || '';
-    return { link: splitLink(raw).link, words: `${user} on Instagram: "${(box?.textContent || '').trim()}"`, user, place, song: songFrom(audio), cover, coverBooks };
+    return { link: splitLink(raw).link, words: `${user} on Instagram: "${(box?.textContent || '').trim()}"`, user, place, song: songFrom(audio), cover, kind, seenTitles };
   }
   const meta = n => doc.querySelector(`meta[property="og:${n}"]`)?.content || '';
   const words = meta('title') || (/^(www\.)?instagram/i.test(doc.title) ? '' : doc.title);
@@ -503,7 +515,7 @@ const SLOGAN = /\b(?:bangalore|bengaluru|blr|india|best|top|must|visit|places?|s
 function signIn(cover) {
   const ok = l => l.conf >= 80 && l.h >= 30 && /^[^a-z]*$/.test(l.text) && /[A-Z]{3}/.test(l.text) && l.text.split(/\s+/).length <= 4 && !/\d{3}/.test(l.text) && !SLOGAN.test(l.text);
   const runs = [];
-  for (const l of cover.filter(ok)) {
+  for (const l of cover.filter(l => !l.video && l.seen > 1 && ok(l))) {
     const last = runs.at(-1)?.at(-1);
     if (last && l.y - (last.y + last.h) < Math.max(last.h, l.h) * 1.2) runs.at(-1).push(l); else runs.push([l]);
   }
@@ -512,7 +524,7 @@ function signIn(cover) {
 }
 /* Turn copied or shared words into form fields. Instagram titles read: Creator on Instagram: "caption". */
 function readShared(text, listId) {
-  let { link, words, failed, user = '', place: tagged = '', song, cover = [], coverBooks = [] } = openShared(text), check = '';
+  let { link, words, failed, user = '', place: tagged = '', song, cover = [], kind = '', seenTitles = [] } = openShared(text), check = '';
   const ig = words.match(/^\s*(.{1,150}?) on Instagram:\s*["“]?([\s\S]*)/);
   const by = ig ? ig[1].normalize('NFKC').trim() : '';
   const caption = (ig ? ig[2].replace(/["”]\s*$/, '') : words).normalize('NFKC').trim();
@@ -521,9 +533,10 @@ function readShared(text, listId) {
     const [, name, singer] = said?.match(/^["“']?(.+?)["”']?(?:\s+(?:by|[-–—|·])\s+(.+))?$/i) || [];
     if (name && /\p{L}/u.test(name) && !/original (audio|sound)/i.test(name)) song = { title: name, by: singer || '', film: '', hindi: HINDI.test(singer || '') };
   }
+  const seenList = [kind === 'films' ? 'movies' : kind, 'movies'].find(id => listOf(id)); // where titles read from the reel belong
   const all = [by, user, caption, link].join('\n'), 
     // A film or Hindi song and no other clue is taken as a dance: many dance captions never mention dancing.
-    list = listId || suggest(all) || (song && (song.hindi || song.film) && listOf('dance') ? 'dance' : undefined) || (coverBooks.length && listOf('books') ? 'books' : undefined), l = listOf(list);
+    list = listId || suggest(all) || (song && (song.hindi || song.film) && listOf('dance') ? 'dance' : undefined) || (seenTitles.length ? seenList : undefined), l = listOf(list);
   const first = firstLine(caption);
   let title = first.length > 70 ? first.slice(0, 70).replace(/\s+\S*$/, '') + '…' : first;
   let area = '', detail = '', names = [];
@@ -531,12 +544,14 @@ function readShared(text, listId) {
     names = titlesIn(caption);
     if (names.length === 1 && !(list === 'songs' && song)) { title = names[0].title; detail = names[0].detail; }
   }
-  if (list === 'books' && !names.length && coverBooks.length) { // the caption names no book, but the cover does
-    const [b] = coverBooks, several = /\b(?:\d+|two|three|four|five|six|seven|eight|nine|ten|these)\b[^\n]{0,30}\bbooks\b/i.test([caption, ...cover.map(c => c.text)].join('\n'));
-    check = 'cover';
-    if (coverBooks.length > 1) names = coverBooks;
-    else if (several) detail = 'Includes ' + b.title;
-    else { title = b.title; detail = b.detail; }
+  if (list === seenList && seenTitles.length > names.length && names.length < 2) { // the caption lists no titles, but the reel shows them
+    const [b] = seenTitles, several = /\b(?:\d+|two|three|four|five|six|seven|eight|nine|ten|these)\b[^\n]{0,30}\b(?:books|films|movies|shows|series)\b/i.test([caption, ...cover.map(c => c.text)].join('\n'));
+    if (seenTitles.length > 1) { names = seenTitles; check = 'cover'; }
+    else if (!names.length) {
+      check = 'cover';
+      if (several) detail = 'Includes ' + b.title;
+      else { title = b.title; detail = b.detail; }
+    }
   }
   if (song && (list === 'dance' || list === 'songs') && names.length < 2) {
     title = song.title;
@@ -662,7 +677,7 @@ sheet.addEventListener('close', () => { if (!sheet.open) sheet.innerHTML = ''; }
 
 function settingsSheet() {
   openSheet('Your data', `<div class="stack"><p class="soft">${localStorage.getItem(INBOX_KEY) ? `Your lists are on this phone, and a copy is saved in your private GitHub inbox whenever something changes. ${esc(backupSays())}` : 'Your lists are stored only on this phone. If you lose the phone, remove the app or clear its data, your lists go too. Turn on automatic saving below and a copy is kept for you.'}</p>
-    <p class="soft">If a saved place has no area, its name is looked up on OpenStreetMap to find it.</p>
+    <p class="soft">If a saved place has no area, its name is looked up on OpenStreetMap to find it. A book's title is looked up on Open Library to find what kind of book it is.</p>
     ${localStorage.getItem(INBOX_KEY) ? '<button class="primary" data-do="getbackup">Restore from automatic backup</button>' : ''}
     <button class="second" data-do="backup">Save a backup file</button>
     <button class="second" data-do="restore">Restore from a file</button>
@@ -720,7 +735,7 @@ function saveShared(text, listId, quiet) {
     const [w] = wanted, same = state.items.filter(i => linkKey(i.link || i.map) === linkKey(got.link)), [i] = same;
     const song = /^Song: /m, better = got.list && i.updated === i.created && w.title && (i.list !== got.list || (isAsk(i.title) && !isAsk(w.title)) || (w.check === 'cover' && i.check !== 'cover') || (song.test(w.note) && !song.test(i.note)) || (w.area && !i.area));
     if (same.length === 1 && better) {
-      if (!commit(() => Object.assign(i, w, { area: w.area || i.area }))) return '';
+      if (!commit(() => Object.assign(i, w, { area: w.area || i.area, typed: false }))) return '';
       const said = `${w.title.slice(0, 40)} updated`;
       if (!quiet) toast(said);
       return said;
@@ -738,6 +753,73 @@ function saveShared(text, listId, quiet) {
   const said = `${fresh.length > 1 ? fresh.length + ' saved' : state.items.at(-1).title.slice(0, 40) + ' saved'} to ${listOf(id).name}`;
   if (!quiet) $('span', toastEl).textContent = said;
   return said;
+}
+
+/* ---------- Finding the type of a book, movie or show ---------- */
+/* Movies and shows: a list that comes with the app, made from Wikidata (public domain). Books: Open Library's free search, which is sent only the title. */
+const FILM_LETTERS = { F: 'Feel-good', C: 'Comedy', R: 'Romance', A: 'Action', T: 'Thriller and mystery', D: 'Drama', S: 'Sci-fi and fantasy', H: 'Horror', N: 'Animation', B: 'True stories and documentaries' };
+const BOOK_SUBJECTS = [ // the first matches win, and three types are plenty
+  ['Psychology', /psycholog|cognit|\bhabit|emotions?\b|psychiatr|behaviou?r|mental health|decision making|body language/i], ['Self-help', /self.?help|self.?actualization|self.?improvement|personal growth|conduct of life|motivational|time management|\bsuccess\b/i],
+  ['Relationships', /interpersonal|man-woman|marriage|\bdating\b|family & relationships|couples/i], ['Money and business', /finance|investment|\bmoney\b|business|entrepreneur|economics|management|\brich people/i],
+  ['Biographies and memoirs', /biograph|memoir|diaries/i], ['History', /^(?:world |ancient |modern )?history$|^civilization$|world war|\bhistory \/ (?!modern)/i], ['Spirituality', /spiritual|meditation|mindfulness|buddhis|hindu|yoga|\bzen\b/i],
+];
+const NOVEL_SUBJECTS = [['Romance', /romance|love stories/i], ['Mystery and thriller', /thriller|suspense|mystery|detective|\bmurder|crime fiction/i], ['Fantasy and sci-fi', /fantasy|science fiction|\bmagic\b|dystopia/i]];
+const sameTitle = t => t.normalize('NFKD').toLowerCase().replace(/&/g, 'and').replace(/['’\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim().replace(/^the /, '');
+const screenLists = {};
+async function screenTypes(title, year, kind) {
+  screenLists[kind] ||= fetch(`data/${kind}.txt`).then(r => { if (!r.ok) throw new Error('list'); return r.text(); }).then(text => {
+    const known = new Map();
+    for (const row of text.split('\n')) { const [name, when, letters] = row.split('|'), k = sameTitle(name), film = [when, letters, /^the /i.test(name)]; if (known.has(k)) known.get(k).push(film); else known.set(k, [film]); }
+    return known;
+  });
+  screenLists[kind].catch(() => { delete screenLists[kind]; });
+  const all = (await screenLists[kind]).get(sameTitle(title)) || [], [, letters = ''] = all.find(([when]) => when === year) || (year ? [] : all.find(f => f[2] === /^the /i.test(title)) || all[0]) || []; // the best known comes first
+  const types = [...'NHSBTAFCRD'].filter(c => letters.includes(c)).map(c => FILM_LETTERS[c]); // the most telling first
+  return types.length > 2 ? types.filter(t => t !== 'Drama').slice(0, 3) : types;
+}
+async function bookTypes(title, author) {
+  const search = async q => {
+    const res = await fetch('https://openlibrary.org/search.json?limit=5&fields=title,author_name,subject&' + q);
+    if (!res.ok) throw new Error('lookup');
+    return (await res.json()).docs;
+  };
+  const want = sameTitle(title), by = sameTitle(author).split(' ').pop();
+  const books = (await search('title=' + encodeURIComponent(title.slice(0, 100)))).filter(d => d.subject?.length && (sameTitle(d.title) === want || sameTitle(d.title.split(/[:(]/)[0]) === want));
+  const book = books.find(d => by && sameTitle((d.author_name || []).join(' ')).includes(by)) || books[0];
+  if (!book && by) return bookSubjects((await search('q=' + encodeURIComponent(`${title.slice(0, 100)} ${author.slice(0, 60)}`))).slice(0, 1).find(d => d.subject?.length && sameTitle((d.author_name || []).join(' ')).includes(by))); // listed under a title in another language
+  return bookSubjects(book);
+}
+function bookSubjects(book) {
+  if (!book) return [];
+  const has = re => book.subject.filter(s => re.test(s)).length;
+  const novel = has(/fiction|novel|fantasy|love stories/i) - has(/non.?fiction|history and criticism/i) * 2 > 0;
+  return novel ? ['Fiction', ...NOVEL_SUBJECTS.filter(([, re]) => has(re)).map(([t]) => t)].slice(0, 3) : [...BOOK_SUBJECTS.filter(([, re]) => has(re)).map(([t]) => t).slice(0, 2), 'Non-fiction'];
+}
+let sorting = false;
+async function fillTypes() {
+  const busy = () => document.hidden || sheet.open || document.activeElement?.matches?.('input');
+  if (sorting || !navigator.onLine || busy()) return;
+  sorting = true;
+  const found = [];
+  try {
+    // Anything the owner gave a type is left alone.
+    for (const { id } of state.items.filter(i => !i.typed && ['books', 'movies', 'shows'].includes(i.list) && (!i.types.length || i.updated === i.created)).slice(0, 30)) {
+      const i = itemOf(id), list = i.list, title = i.title, types = list === 'books' ? await bookTypes(title, i.detail) : await screenTypes(title, i.detail.match(/^(?:19|20)\d\d$/)?.[0] || '', list === 'movies' ? 'films' : 'shows');
+      if (list === 'books') await new Promise(r => setTimeout(r, 1000)); // be gentle with a free service
+      if (busy()) break;
+      found.push({ id, list, title, types });
+    }
+  } catch { /* offline or busy: tried again next time */ }
+  if (found.length) commit(() => {
+    for (const f of found) {
+      const now = itemOf(f.id), l = now && listOf(now.list);
+      if (!now || now.list !== f.list || now.title !== f.title) continue;
+      const alone = state.items.filter(i => i.link && i.link === now.link).length < 2, types = f.types.filter(t => l.types.includes(t));
+      now.typed = true;
+      if (types.length) now.types = [...new Set([...(alone ? now.types : []), ...types])]; // words about a whole list say little about each title in it
+    }
+  });
+  sorting = false;
 }
 
 /* ---------- Finding the area of a saved place ---------- */
@@ -777,7 +859,7 @@ async function fillAreas() {
     }
   } catch { /* offline or busy: tried again next time */ } finally { looking = false; }
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden) fillAreas(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { fillAreas(); fillTypes(); } });
 
 /* ---------- Private inbox (optional) ---------- */
 /* The iPhone Shortcut puts each shared reel's public page in this private repository. Wishbox collects it,
@@ -821,7 +903,7 @@ async function collect(tell) {
 function lookAgain() {
   if (waiting) return;
   waiting = true;
-  for (const s of [25, 50, 90]) setTimeout(() => { if (s === 90) waiting = false; if (!document.hidden) collect().then(fetchPics); }, s * 1000);
+  for (const s of [25, 50, 90, 150, 220]) setTimeout(() => { if (s === 220) waiting = false; if (!document.hidden) collect().then(fetchPics); }, s * 1000);
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) collect().then(fetchPics).then(saveBackup); });
 
@@ -1109,7 +1191,7 @@ function splitOld() {
 resort();
 splitOld();
 loadPics();
-collect().then(fetchPics).then(saveBackup).then(fillAreas);
+collect().then(fetchPics).then(saveBackup).then(() => { fillAreas(); fillTypes(); });
 navigator.storage?.persist?.(); // ask the phone not to clear this data
 /* Pick up a new version by itself, but never while something is being typed or collected. */
 let stale = false;
