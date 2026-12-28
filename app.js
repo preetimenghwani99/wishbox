@@ -878,7 +878,7 @@ async function collect(tell) {
   collecting = true;
   const saved = [];
   try {
-    const files = (await inbox('/contents/')).filter(f => f.type === 'file' && /\.(txt|reel)$/i.test(f.name));
+    const files = (await inbox('/contents/')).filter(f => f.type === 'file' && /\.(txt|reel|read)$/i.test(f.name)); // .read holds words read from the reel; versions before 14 leave it waiting
     for (const f of files) {
       let page;
       try { page = await inbox('/contents/' + encodeURIComponent(f.name), {}, 'text'); } catch (e) { if (e.status === 404) continue; throw e; } // the helper just replaced it
