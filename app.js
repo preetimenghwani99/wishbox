@@ -103,7 +103,7 @@ const IDEAS = [
   T('wishlist', 'Wishlist', 'bag', 0, 'something you want', 'Price or shop', 'to buy', 'Bought'),
   T('quotes', 'Quotes', 'quote', 3, 'a quote', 'Who said it', 'saved', 'Done'),
 ];
-const ACTIVITY = /things\s*to\s*do|\bactivit(?:y|ies)\b|\bworkshops?\b|pottery|\bpainting\b|paint (?:and|&|n) sip|\btufting\b|candle.?making|(?<!star )\btrek(?:s|king)?\b|\bhik(?:e|es|ing)\b|kayak|\brafting\b|\bcamp(?:ing|site)\b|zip.?lin(?:e|ing)|rock climbing|\bbouldering\b|go.?kart|paintball|laser tag|\bbowling\b|escape room|board ?games?|\barcade\b|trampoline|pickleball|badminton|\barchery\b|ice.?skating|scuba|snorkel|paraglid|skydiv|horse.?riding|stand.?up comedy|open mic|\bmuseum\b|\bexhibitions?\b|flea market|day trip|weekend getaway/gi;
+const ACTIVITY = /things\s*to\s*do|\bactivit(?:y|ies)\b|\bworkshops?\b|pottery|\bpainting\b|paint (?:and|&|n) sip|\btufting\b|candle.?making|(?<!star )\btrek(?:s|king)?\b|\bhik(?:e|es|ing)\b|kayak|\brafting\b|\bcamp(?:ing|site)\b|zip.?lin(?:e|ing)|rock climbing|\bbouldering\b|go.?kart|paintball|laser tag|\bbowling\b|escape room|board ?games?|\barcade\b|trampoline|pickleball|badminton|\barchery\b|ice.?skating|scuba|snorkel|paraglid|skydiv|horse.?riding|stand.?up comedy|open mic|\bmuseum\b|\bexhibitions?\b|flea market|day trip|weekend getaway|\bevents?\b|\bfest(?:ival)?\b|\bconcerts?\b|fun games|christmas market/gi;
 // Words that point to a list. The list with the most different matches wins, and ties go to the earlier one.
 const HINTS = [
   ['food', /zomato|swiggy|caf[eé]|restaurant|coffee|matcha|cappuccino|brunch|bakery|food|cuisine|cocktails?|eatery|\bmenu\b|\bdishes\b|dining|biryani|dosa|pizza|dessert|\breservations?\b|\bdrinks?\b|\bdrinking\b|\bpub\b|brewery/gi],
@@ -114,7 +114,7 @@ const HINTS = [
   ['recipes', /\brecipes?\b|\bingredients\b|\btbsp\b|\btsp\b/gi],
   ['movies', /imdb\.com|letterboxd|\bmovies?\b|\bfilms?\b|\bcinema\b|\bott\b|netflix|prime video/gi],
   ['shows', /\bweb ?series\b|\btv show\b|\bseason \d/gi],
-  ['books', /goodreads|\bnovels?\b|\bauthors?\b|bookstagram|\bbooks\b|\bbook (?:review|rec|club)|\bmust.?read\b|\b(?:this|my|favou?rite|good|great|best|new|next) book\b|audiobook/gi],
+  ['books', /goodreads|(?<!face|note|mac)books|#(?!\w*facebook|\w*notebook|\w*macbook)\w*book(?!now|your|ing|a|us)\w*|\be-?book\b|\bbook (?:links?|learning|summar\w+)\b|\bnovels?\b|\bauthors?\b|bookstagram|\bbooks\b|\bbook (?:review|rec|club)|\bmust.?read\b|\b(?:this|my|favou?rite|good|great|best|new|next) book\b|audiobook/gi],
 ];
 // Other words that mean the same as a type. A type's own name always counts too.
 const TYPE_WORDS = {
@@ -377,7 +377,7 @@ function openShared(text) {
 }
 /* "Singer One, Singer Two · Song Name (From "Film")" */
 const HINDI = /sunidhi chauhan|shreya ghoshal|arijit singh|neha kakkar|jubin nautiyal|badshah|pritam|vishal.?shekhar|a\.? ?r\.? rahman|sonu nigam|udit narayan|alka yagnik|kumar sanu|lata mangeshkar|asha bhosle|kishore kumar|mohammed rafi|sachin.?jigar|amit trivedi|shankar.?ehsaan|darshan raval|armaan malik|kk\b|mika singh|sukhwinder|rekha bhardwaj|jonita gandhi|irshad kamil|amitabh bhattacharya|gulzar|javed akhtar|karan aujla|tanishk bagchi|himesh reshammiya|divya kumar/i;
-const SOUTH = /anirudh|devi sri prasad|\bdsp\b|thaman|sid sriram|susheela|ghantasala|ilaiyaraaja|yesudas|s\. ?p\. ?balasubrahmanyam|k\. ?s\. ?chithra|vijay prakash|hombale/i;
+const SOUTH = /anirudh|devi sri prasad|\bdsp\b|thaman|sid sriram|susheela|ghantasala|ilaiyaraaja|yesudas|s\. ?p\. ?balasubrahmanyam|k\. ?s\. ?chithra|vijay prakash|hombale|harris jayaraj|g\. ?v\. ?prakash|mani sharma|yuvan|santhosh narayanan|hip ?hop tamizha|vidyasagar|\bimman\b|haricharan|saindhavi|madhan karky|m\. ?m\. ?keeravani|gopi sundar/i;
 function songFrom(audio) {
   const at = audio.lastIndexOf(' · ');
   if (at < 0 || /original (audio|sound)/i.test(audio)) return null;
@@ -413,7 +413,7 @@ function suggest(text) {
 }
 /* The place named in a caption, e.g. "📍Gato House, HSR Layout". Lists of several places give no single name. */
 function placeIn(caption) {
-  const spots = [...caption.matchAll(/(?:📍|\b(?:location|address|venue|where)\s*:)[\s:📍-]*([^\n📍#]+)/giu)].map(m => m[1].trim());
+  const spots = [...caption.matchAll(/(?:📍|\b(?:location|address|venue|where)\s*:)[\s:📍-]*(?:(?:location|address|venue)\s*[:–-]+\s*)?([^\n📍#]+)/giu)].map(m => m[1].trim());
   const names = [...new Set(spots.map(s => s.split(/[,|•(]|\s[-–—]\s|\.\s|\.$/)[0].replace(/[^\p{L}\p{N})!?]+$/u, '').trim()).filter(n =>
     n.length > 1 && n.length <= 60 && !/^(no\.?\s*)?\d|link|\bbio\b|\bdm\b|^(bangalore|bengaluru|blr|india)$/i.test(n) &&
     !(areaIn(n) && n.replace(/\s/g, '').length <= areaIn(n).replace(/\s/g, '').length + 2)))];
@@ -422,12 +422,16 @@ function placeIn(caption) {
 /* Every title a caption names: numbered or bulleted lines first, then "Title by Person", then words in quotes. */
 const NAMED = ['books', 'podcasts', 'movies', 'shows', 'songs'];
 function titlesIn(caption) {
+  caption = caption.replace(/\b(?:comment|type|dm)(?: me)?\s*["“”'‘][^"“”'‘’\n]{1,30}["“”'’]/gi, ''); // Comment “book” for the link
   const junk = /\b(follow|save|share|comment|link|bio|dm|tag|subscribe|part \d|like (?:this|if|and|for))\b/i;
   const tidy = t => t.replace(/#[\p{L}\p{N}_]+/gu, '').replace(/[\p{Extended_Pictographic}\uFE0F\u20E3]/gu, '').replace(/\s+/g, ' ').trim();
   const edge = t => t.replace(/^[\s"'“”‘’*:–—-]+|[\s"'“”‘’*:,.–—-]+$/gu, '');
   const make = t => {
     t = tidy(t).replace(/\s+(?:and|&) (?:many )?more\W*$/i, '').replace(/^(?:(?:book|title)\s*[:–-]\s*)/i, '');
-    const [, title, by] = t.match(/^(.+?)["”’*]*\s*(?:,?\s+by\s+|\s+[-–—|]\s+)(.+)$/i) || [, t, ''];
+    const quoted = t.match(/^["“]([^"“”]{2,70})["”]\s*(?:,?\s*by\s+|[-–—|:]\s*)?(.*)$/i); // “Surrounded by Psychopaths” by Thomas Erikson
+    let [, title, by] = quoted || t.match(/^(.+?)["”’*]*\s*(?:,?\s+by\s+|\s+[-–—|]\s+)(.+)$/i) || [, t, ''];
+    // After a dash comes either the author or a remark about the book. Keep only what looks like a name.
+    if (by && !/\sby\s/i.test(quoted ? t.slice(title.length) : t) && (/^["“]?(?:the|a|an|it|it['’]s|how|why|what|this|for|your)\b/i.test(by) || !/^\p{Lu}[\p{L}.'’-]*(?:,?\s+(?:&|and|de|van|von|\p{Lu}[\p{L}.'’-]*)){0,6}\W*$/u.test(by.split(/\s+[-–—|(]\s*/)[0]))) by = '';
     const short = title.length > 60 ? title.split(/\s*[:(]|\.\s/)[0] : title; // leave a long description out of the name
     return { title: edge(short), detail: edge(by.split(/\s+[-–—|]\s+|\s*[:(]|(?<=\p{Ll}{2})\.\s/u)[0]).slice(0, 80) };
   };
@@ -471,7 +475,9 @@ function readShared(text, listId) {
     const [, name, singer] = said?.match(/^["“']?(.+?)["”']?(?:\s+(?:by|[-–—|·])\s+(.+))?$/i) || [];
     if (name && /\p{L}/u.test(name) && !/original (audio|sound)/i.test(name)) song = { title: name, by: singer || '', film: '', hindi: HINDI.test(singer || '') };
   }
-  const all = [by, user, caption, link].join('\n'), list = listId || suggest(all), l = listOf(list);
+  const all = [by, user, caption, link].join('\n'), 
+    // A film or Hindi song and no other clue is taken as a dance: many dance captions never mention dancing.
+    list = listId || suggest(all) || (song && (song.hindi || song.film) && listOf('dance') ? 'dance' : undefined), l = listOf(list);
   const lines = caption.split('\n').map(s => s.replace(/#[\p{L}\p{N}_]+/gu, '').replace(/\s+/g, ' ').trim());
   const first = lines.map(s => s.replace(/\s*📍.*$/u, '')).find(s => /[\p{L}\p{N}]/u.test(s)) || caption.replace(/#/g, '').replace(/\s+/g, ' ').trim();
   let title = first.length > 70 ? first.slice(0, 70).replace(/\s+\S*$/, '') + '…' : first;
@@ -633,7 +639,7 @@ function saveShared(text, listId, quiet) {
   const fresh = wanted.filter(w => !state.items.some(i => linkKey(i.link || i.map) === linkKey(got.link) && (!w.title || wanted.length === 1 || i.title === w.title)));
   if (!fresh.length && wanted.length === 1) { // shared again with better details: improve the entry if it was never edited
     const [w] = wanted, same = state.items.filter(i => linkKey(i.link || i.map) === linkKey(got.link)), [i] = same;
-    const song = /^Song: /m, better = got.list && (i.list === got.list || i.list === 'unsorted') && i.updated === i.created && w.title && ((song.test(w.note) && !song.test(i.note)) || (w.area && !i.area));
+    const song = /^Song: /m, better = got.list && (i.list === got.list || i.list === 'unsorted') && i.updated === i.created && w.title && (i.list === 'unsorted' || (song.test(w.note) && !song.test(i.note)) || (w.area && !i.area));
     if (same.length === 1 && better) {
       if (!commit(() => Object.assign(i, w, { area: w.area || i.area }))) return '';
       const said = `${w.title.slice(0, 40)} updated`;
@@ -702,15 +708,16 @@ async function inbox(path, options = {}, type = 'json') {
   if (!res.ok) throw Object.assign(new Error('inbox'), { status: res.status });
   return res[type]();
 }
-let collecting = false;
+let collecting = false, waiting = false;
 async function collect(tell) {
   if (collecting || !localStorage.getItem(INBOX_KEY) || !navigator.onLine) return;
   collecting = true;
   const saved = [];
   try {
-    const files = (await inbox('/contents/')).filter(f => f.type === 'file' && /\.txt$/i.test(f.name));
+    const files = (await inbox('/contents/')).filter(f => f.type === 'file' && /\.(txt|reel)$/i.test(f.name));
     for (const f of files) {
-      const page = await inbox('/contents/' + encodeURIComponent(f.name), {}, 'text');
+      let page;
+      try { page = await inbox('/contents/' + encodeURIComponent(f.name), {}, 'text'); } catch (e) { if (e.status === 404) continue; throw e; } // the helper just replaced it
       const sent = await inbox(`/commits?per_page=1&path=${encodeURIComponent(f.name)}`);
       const link = splitLink(sent[0]?.commit.message || '').link || openShared(page).link;
       if (link) {
@@ -718,7 +725,7 @@ async function collect(tell) {
         if (!said) break; // could not be saved here, so leave it in the inbox
         if (said !== 'dup') saved.push(said);
       }
-      await inbox('/contents/' + encodeURIComponent(f.name), { method: 'DELETE', body: JSON.stringify({ message: 'Collected', sha: f.sha }) });
+      await inbox('/contents/' + encodeURIComponent(f.name), { method: 'DELETE', body: JSON.stringify({ message: 'Collected', sha: f.sha }) }).catch(e => { if (![404, 409].includes(e.status)) throw e; });
     }
     if (tell && !saved.length) toast('Connected. Nothing new in your inbox.');
   } catch (e) {
@@ -726,6 +733,10 @@ async function collect(tell) {
     else if (e.status === 403 || e.status === 404) toast('That key cannot open your inbox. Check it was made for wishbox-inbox.');
     else if (tell) toast('Could not reach your inbox. Try again in a moment.');
   } finally { collecting = false; }
+  if (saved.length && !tell && !waiting) { // the inbox helper sends the song and tagged place a little later
+    waiting = true;
+    for (const s of [25, 50, 90]) setTimeout(() => { if (s === 90) waiting = false; if (!document.hidden) collect(); }, s * 1000);
+  }
   if (saved.length) toast(saved.length === 1 ? saved[0] : `${saved.length} shared reels sorted and saved`);
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) collect(); });
