@@ -688,6 +688,7 @@ function settingsSheet() {
       <form data-form="key"><label>GitHub access key<input name="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Starts with github_pat_"></label>
       <p class="error" role="alert"></p><button class="second">Turn on</button></form>
       <a class="plain" href="${NEW_KEY}" target="_blank" rel="noopener noreferrer">Make an access key</a>`}
+    <p class="soft">Wishbox version 15</p>
     <input type="file" id="file" accept=".json,application/json" hidden></div>`);
   $('#file').onchange = e => e.target.files[0] && restore(e.target.files[0]);
 }
@@ -779,7 +780,7 @@ async function screenTypes(title, year, kind) {
 }
 async function bookTypes(title, author) {
   const search = async q => {
-    const res = await fetch('https://openlibrary.org/search.json?limit=5&fields=title,author_name,subject&' + q);
+    const res = await fetch('https://openlibrary.org/search.json?limit=5&fields=title,author_name,subject&' + q, { signal: AbortSignal.timeout(WAIT) });
     if (!res.ok) throw new Error('lookup');
     return (await res.json()).docs;
   };
@@ -829,7 +830,7 @@ const placeWords = t => new Set((t.normalize('NFKD').toLowerCase().replace(/['â€
 async function lookUpArea(name, food) {
   const mine = placeWords(name);
   if (!mine.size || mine.size > 8) return '';
-  const res = await fetch('https://photon.komoot.io/api/?limit=8&lat=12.97&lon=77.59&bbox=77.3,12.7,77.9,13.3&q=' + encodeURIComponent(name.slice(0, 80)));
+  const res = await fetch('https://photon.komoot.io/api/?limit=8&lat=12.97&lon=77.59&bbox=77.3,12.7,77.9,13.3&q=' + encodeURIComponent(name.slice(0, 80)), { signal: AbortSignal.timeout(WAIT) });
   if (!res.ok) throw new Error('lookup');
   const spots = (await res.json()).features.map(f => f.properties).filter(p => p.name && !/^(highway|place|boundary|landuse|railway)$/.test(p.osm_key) &&
     (!food || /cafe|restaurant|pub|bar|food|bakery|books|ice_cream|biergarten|confectionery|pastry|coffee|tea|club|deli|hotel|brewery/.test(p.osm_value)))
@@ -864,16 +865,19 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) { fi
 /* ---------- Private inbox (optional) ---------- */
 /* The iPhone Shortcut puts each shared reel's public page in this private repository. Wishbox collects it,
    saves it here, then removes it. The access key stays on this phone and is left out of backups. */
+const WAIT = 45000; // a phone can pause the app in the middle of a request, which then never ends: give up, so the next check can run
 const INBOX = 'https://api.github.com/repos/preetimenghwani99/wishbox-inbox', INBOX_KEY = 'wishbox.inboxkey';
 const NEW_KEY = 'https://github.com/settings/personal-access-tokens/new?name=Wishbox&description=Lets+Wishbox+collect+shared+reels&expires_in=365&contents=write';
 async function inbox(path, options = {}, type = 'json') {
-  const res = await fetch(INBOX + path, { cache: 'no-store', ...options, headers: {
+  const res = await fetch(INBOX + path, { cache: 'no-store', signal: AbortSignal.timeout(WAIT), ...options, headers: {
     Authorization: 'Bearer ' + localStorage.getItem(INBOX_KEY), Accept: `application/vnd.github.${type === 'json' ? '' : 'raw+'}json` } });
   if (!res.ok) throw Object.assign(new Error('inbox'), { status: res.status });
   return res[type]();
 }
 let collecting = false, waiting = false;
 async function collect(tell) {
+  if (tell && !navigator.onLine) toast('You are offline. Connect to the internet and try again.');
+  else if (tell && collecting) toast('Already checking. New things will appear in a moment.');
   if (collecting || !localStorage.getItem(INBOX_KEY) || !navigator.onLine) return;
   collecting = true;
   const saved = [];
