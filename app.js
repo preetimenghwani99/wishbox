@@ -484,6 +484,17 @@ function titlesIn(caption) {
   if (by.length) return by;
   return ok([...caption.matchAll(/[“"]([^“”"\n]{2,60})[”"]/gu)].map(m => ({ title: edge(tidy(m[1])), detail: '' })));
 }
+/* "Comment “location”", "Follow for more": asks aimed at viewers, never the name of anything. */
+const isAsk = s => /^[^\p{L}\p{N}]*(?:(?:comment|type|dm)\b(?=\s*["“'‘]|\s+(?:me|us|for|to|below|down|and|[A-Z]{3,})\b)|(?:follow|save|share|tag)\b.*\b(?:this|for|me|us|more|post|reel|friends?|someone|your)\b|link in (?:my |the )?bio)/iu.test(s);
+/* The first line of a caption that says something. */
+function firstLine(caption) {
+  const lines = caption.split('\n').map(s => s.replace(/#[\p{L}\p{N}_]+/gu, '').replace(/\s*📍.*$/u, '').replace(/\s+/g, ' ').trim()).filter(s => /[\p{L}\p{N}]/u.test(s));
+  const line = lines.find(s => !isAsk(s)) || '';
+  if (!line) return lines.length ? '' : caption.replace(/#/g, '').replace(/\s+/g, ' ').trim();
+  if (line === lines[0]) return line;
+  const plain = line.replace(/^[^\p{L}\p{N}]+|[)\]\s]+$/gu, '').replace(/^(?:bangalore|banglore|bengaluru|blr)\s*[,|:–-]\s*/i, ''); // "(Banglore, late night cafe)"
+  return plain.charAt(0).toUpperCase() + plain.slice(1);
+}
 /* Turn copied or shared words into form fields. Instagram titles read: Creator on Instagram: "caption". */
 function readShared(text, listId) {
   let { link, words, failed, user = '', place: tagged = '', song } = openShared(text);
@@ -498,8 +509,7 @@ function readShared(text, listId) {
   const all = [by, user, caption, link].join('\n'), 
     // A film or Hindi song and no other clue is taken as a dance: many dance captions never mention dancing.
     list = listId || suggest(all) || (song && (song.hindi || song.film) && listOf('dance') ? 'dance' : undefined), l = listOf(list);
-  const lines = caption.split('\n').map(s => s.replace(/#[\p{L}\p{N}_]+/gu, '').replace(/\s+/g, ' ').trim());
-  const first = lines.map(s => s.replace(/\s*📍.*$/u, '')).find(s => /[\p{L}\p{N}]/u.test(s)) || caption.replace(/#/g, '').replace(/\s+/g, ' ').trim();
+  const first = firstLine(caption);
   let title = first.length > 70 ? first.slice(0, 70).replace(/\s+\S*$/, '') + '…' : first;
   let area = '', detail = '', names = [];
   if (NAMED.includes(list) && caption) {
@@ -679,7 +689,7 @@ function saveShared(text, listId, quiet) {
   const fresh = wanted.filter(w => !state.items.some(i => linkKey(i.link || i.map) === linkKey(got.link) && (!w.title || wanted.length === 1 || i.title === w.title)));
   if (!fresh.length && wanted.length === 1) { // shared again with better details: improve the entry if it was never edited
     const [w] = wanted, same = state.items.filter(i => linkKey(i.link || i.map) === linkKey(got.link)), [i] = same;
-    const song = /^Song: /m, better = got.list && i.updated === i.created && w.title && (i.list !== got.list || (song.test(w.note) && !song.test(i.note)) || (w.area && !i.area));
+    const song = /^Song: /m, better = got.list && i.updated === i.created && w.title && (i.list !== got.list || (isAsk(i.title) && !isAsk(w.title)) || (song.test(w.note) && !song.test(i.note)) || (w.area && !i.area));
     if (same.length === 1 && better) {
       if (!commit(() => Object.assign(i, w, { area: w.area || i.area }))) return '';
       const said = `${w.title.slice(0, 40)} updated`;
@@ -1041,6 +1051,8 @@ if (words) {
 }
 /* As Wishbox learns more words, look again at anything it could not sort before. */
 function resort() {
+  const asks = state.items.filter(i => isAsk(i.title) && i.updated === i.created && i.note.includes(i.title)).map(i => [i, firstLine(i.note.replace(/^(?:By|Song:) .*\n?/gm, '')).slice(0, 70) || (i.link && autoName(i.link, i.list, i.types))]).filter(([, name]) => name);
+  if (asks.length) commit(() => asks.forEach(([i, name]) => { i.title = name; }));
   const moves = state.items.filter(i => i.list === 'unsorted' && i.note).map(i => [i, suggest([i.title, i.note].join('\n'))]).filter(([, to]) => to);
   if (!moves.length) return;
   commit(() => {
