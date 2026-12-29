@@ -106,22 +106,24 @@ const IDEAS = [
   T('wishlist', 'Wishlist', 'bag', 0, 'something you want', 'Price or shop', 'to buy', 'Bought'),
   T('quotes', 'Quotes', 'quote', 3, 'a quote', 'Who said it', 'saved', 'Done'),
 ];
-const ACTIVITY = /things\s*to\s*do|\bactivit(?:y|ies)\b|\bworkshops?\b|pottery|\bpainting\b|paint (?:and|&|n) sip|\btufting\b|candle.?making|(?<!star )\btrek(?:s|king)?\b|\bhik(?:e|es|ing)\b|kayak|\brafting\b|\bcamp(?:ing|site)\b|zip.?lin(?:e|ing)|rock climbing|\bbouldering\b|go.?kart|paintball|laser tag|\bbowling\b|escape room|board ?games?|\barcade\b|trampoline|pickleball|badminton|\barchery\b|ice.?skating|scuba|snorkel|paraglid|skydiv|horse.?riding|stand.?up comedy|open mic|\bmuseum\b|\bexhibitions?\b|flea market|day trip|weekend getaway|\bevents?\b|\bfest(?:ival)?\b|\bconcerts?\b|fun games|christmas market/gi;
+const ACTIVITY = /things\s*to\s*do|\bactivit(?:y|ies)\b|\bworkshops?\b|pottery|\bpainting\b|paint (?:and|&|n) sip|\btufting\b|candle.?making|(?<!star )\btrek(?:s|king)?\b|\bhik(?:e|es|ing)\b|kayak|\brafting\b|\bcamp(?:ing|site)\b|zip.?lin(?:e|ing)|rock climbing|\bbouldering\b|go.?kart|paintball|laser tag|\bbowling\b|escape room|board ?games?|\barcade\b|trampoline|pickleball|badminton|\barchery\b|ice.?skating|scuba|snorkel|paraglid|skydiv|horse.?riding|stand.?up comedy|open mic|\bmuseum\b|\bexhibitions?\b|flea market|day trip|weekend getaway|\bevents?\b|\bfest(?:ival)?\b|\bconcerts?\b|fun games|christmas market|\bwaterfalls?\b|\b(?:road )?trips?\b|\bsafari\b|national park|\bitinerary\b/gi;
 // Words that point to a list. The list with the most different matches wins, and ties go to the earlier one.
 const HINTS = [
-  ['food', /zomato|swiggy|caf[eé]|restaurant|coffee|matcha|cappuccino|brunch|bakery|food|cuisine|cocktails?|eatery|\bmenu\b|\bdishes\b|dining|biryani|dosa|pizza|dessert|\breservations?\b|\bdrinks?\b|\bdrinking\b|\bpub\b|brewery/gi],
+  ['food', /zomato|swiggy|caf[eé]|restaurant|coffee(?! table)|matcha|cappuccino|brunch|bakery|food|cuisine|cocktails?|eatery|\bmenu\b|\bdishes\b|dining|biryani|dosa|pizza|dessert|\breservations?\b|\bdrinks?\b|\bdrinking\b|\bpub\b|brewery/gi],
   ['dance', /dance|dancing|choreo|hook ?step|kathak|bharat ?a?natyam|semi.?classical|\bsteps\b|\b(?:the|my|these|those|smooth) moves\b|\bgrooves?\b|\bgrooving\b|\bthumkas?\b|garba|bhangra|dandiya|lavani|\bsalsa\b|bachata|hip.?hop|\bballet\b/gi],
   ['activities', ACTIVITY],
   ['songs', /karaoke|\bsing(?:ing|er)?\b|\bvocals?\b|\blyrics\b|\bsongs?\b|\bcover song\b|\briyaa?z\b|\braag\b/gi],
   ['podcasts', /podcast|spotify\.com\/(?:episode|show)|\bepisode\b/gi],
   ['recipes', /\brecipes?\b|\bingredients\b|\btbsp\b|\btsp\b/gi],
   ['movies', /imdb\.com|letterboxd|\bmovies?\b|\bfilms?\b|\bcinema\b|\bott\b|netflix|prime video/gi],
-  ['shows', /\bweb ?series\b|\btv show\b|\bseason \d/gi],
-  ['books', /goodreads|(?<!face|note|mac)books|#(?!\w*facebook|\w*notebook|\w*macbook)\w*book(?!now|your|ing|a|us)\w*|\be-?book\b|\bbook (?:links?|learning|summar\w+)\b|\bnovels?\b|\bauthors?\b|bookstagram|\bbooks\b|\bbook (?:review|rec|club)|\bmust.?read\b|\b(?:this|my|favou?rite|good|great|best|new|next) book\b|audiobook/gi],
+  ['shows', /\bweb ?series\b|\bbinge\b|\bk-?dramas?\b|\bseries (?:to|you|that|worth)\b|\btv show\b|\bseason \d/gi],
+  ['books', /goodreads|(?<!face|note|mac)books|#(?!\w*facebook|\w*notebook|\w*macbook)\w*book(?!now|your|ing|a|us)\w*|\be-?book\b|\bbook (?:links?|learning|summar\w+)\b|\bnovels?\b|\bauthors?\b|bookstagram|\bbooks\b|\bbook (?:review|rec|club)|\bmust.?read\b|\b(?:this|my|favou?rite|good|great|best|new|next) book\b|audiobook|\bbook.?club\b|\b(?:reading|read) (?:list|this month|next)\b|\breading [A-Z][^\n]{3,60} by @/gi],
 ];
+// What an account posts about, going by its name. Used only when nothing else says.
+const ACCOUNTS = [['movies', /film|movie|cinema/i], ['books', /book|novels?|reads\b/i], ['podcasts', /podcast|(?:^|[._])pod/i], ['dance', /danc|choreo|hookstep/i], ['food', /cafe|foodie|food|\beats\b/i], ['activities', /things.?to.?do/i], ['songs', /karaoke|songs|singing/i]];
 // Other words that mean the same as a type. A type's own name always counts too.
 const TYPE_WORDS = {
-  'Cafes': /caf[eé]|(?<!filter )coffee|matcha|cappuccino|latte/i, 'North Indian': /punjabi|butter chicken|dal makhani|tandoor|chole|paratha/i,
+  'Cafes': /caf[eé]|(?<!filter )coffee(?! table)|matcha|cappuccino|latte/i, 'North Indian': /punjabi|butter chicken|dal makhani|tandoor|chole|paratha/i,
   'South Indian': /dosa|idli|filter coffee|andhra|kerala|chettinad|udupi/i, 'Pan Asian': /\basian\b|sushi|ramen|japanese|korean|\bthai\b|dim ?sum|vietnamese/i,
   'Italian': /pizza|pasta|risotto|tiramisu/i, 'Chinese': /hakka|schezwan|sichuan/i, 'Mexican': /tacos?\b|burrito|quesadilla|nachos/i,
   'Middle Eastern': /shawarma|lebanese|arabic|turkish|hummus|falafel/i, 'Continental': /european|burger|steak/i,
@@ -242,10 +244,12 @@ function toast(text, undo) {
 
 /* ---------- Screens ---------- */
 const thumb = (i, l) => { const pic = pics.get(codeOf(i.link)); return `<span class="thumb" style="${paint(l)}">${pic ? `<img src="${pic}" alt="">` : svg(ICONS[l.icon])}</span>`; };
+/* A new reel without a name yet: the inbox helper needs a minute or two to read its video. */
+const stillReading = i => isReel(i.link) && i.updated === i.created && Date.now() - i.created < 24e4 && / reel, \d{1,2} \p{L}+$/u.test(i.title) && !!localStorage.getItem('wishbox.inboxkey');
 const CHECKS = { cover: 'Read from the reel, please check', none: 'Name not found, watch the reel' };
 const rowHtml = (i, showList) => {
   const l = listOf(i.list);
-  const sub = [CHECKS[i.check], showList && l.name, l.areas && i.area, i.types.filter(t => l.types.includes(t)).join(', '), i.detail, i.note.split('\n')[0]].filter(Boolean).join(' · ');
+  const sub = [CHECKS[i.check] || (stillReading(i) && 'Still reading this reel…'), showList && l.name, l.areas && i.area, i.types.filter(t => l.types.includes(t)).join(', '), i.detail, i.note.split('\n')[0]].filter(Boolean).join(' · ');
   return `<div class="row ${i.done ? 'done' : ''}" style="${paint(l)}">
     <button class="check" data-do="toggle" data-id="${i.id}" aria-pressed="${i.done}" aria-label="${esc(l.done)}: ${esc(i.title)}"><span>${svg(UI.check)}</span></button>
     <button class="body" data-do="view" data-id="${i.id}">${thumb(i, l)}<span><b>${esc(i.title)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span></button>
@@ -433,14 +437,17 @@ const typesIn = (l, text) => {
   const t = text.normalize('NFKC').replace(/\bfolks\b/gi, '');
   return l.types.filter(n => TYPE_WORDS[n]?.test(t) || new RegExp(`(?<![\\p{L}-]|non )${escRe(n.replace(/s$/, ''))}`, 'iu').test(t));
 };
-function suggest(text) {
+// A Hindi song under a post about something else does not make it a dance.
+const OTHER = /#\w*watch(?:es|collect|fam)\w*|\bseiko\b|\bcasio\b|\boutfits?\b|\bootd\b|skin.?care|make.?up|\bhaul\b|\bgym\b|work.?out|\bvlog\b|\bunboxing\b/i;
+function suggest(text, only) {
   let best = null;
   for (const [id, re] of HINTS) {
-    if (!listOf(id)) continue;
+    if (id === 'shows' && !listOf(id)) { if (re.test(text) && !best) best = { id: 'movies', n: 1 }; re.lastIndex = 0; if (!listOf('movies') && best?.id === 'movies') best = null; continue; }
+    if (!listOf(id) || (only && !only.includes(id))) continue;
     let n = new Set((text.match(re) || []).map(w => w.toLowerCase())).size;
     const site = text.match(/https?:\/\/\S*?(goodreads|imdb|letterboxd|spotify|zomato|swiggy)/i)?.[1].toLowerCase();
     if (n && site && re.source.includes(site)) n += 5;
-    if (id === 'food') n += typesIn(listOf(id), text).length; // dish names count too
+    if (id === 'food') { const dishes = typesIn(listOf(id), text).length; if (n || dishes > 1 || /📍/u.test(text)) n += dishes; } // dish names count too, but one alone can mean something else: "Arabic numerals"
     if (id === 'food') n += isMap(splitLink(text).link) ? 9 : /📍/u.test(text) && areaIn(text) && text.search(ACTIVITY) < 0 ? 1 : 0;
     if (n && (!best || n > best.n)) best = { id, n };
   }
@@ -455,14 +462,19 @@ function placeIn(caption) {
   return { spots: spots.join('\n'), names, all: names.map(n => ({ title: n, area: areaIn(spots.find(s => s.includes(n)) || '') })), name: names.length === 1 ? names[0] : '', many: names.length > 1 };
 }
 /* Every title a caption names: numbered or bulleted lines first, then "Title by Person", then words in quotes. */
+const TAG = /^(?:book|title|film|movie|show|series)\s*[:–-]\s*/i;
 const NAMED = ['books', 'podcasts', 'movies', 'shows', 'songs'];
-function titlesIn(caption) {
+function titlesIn(caption, list) {
+  const screen = list === 'movies' || list === 'shows'; // "Stand by Me" is one title, not "Stand" by "Me"
   caption = caption.replace(/\b(?:comment|type|dm)(?: me)?\s*["“”'‘][^"“”'‘’\n]{1,30}["“”'’]/gi, ''); // Comment “book” for the link
-  const junk = /\b(follow|save|share|comment|link|bio|dm|tag|subscribe|part \d|like (?:this|if|and|for))\b/i;
+  const junk = /\b(follow|save|share|comment|link|bio|dm|tag|subscribe|part \d|like (?:this|if|and|for))\b|^(?:directed|written|produced|starring|cast|music|songs?|based on|choreograph\w*|shot|edited|filmed|video|credits?|of course)\b(?!\s+\p{Lu}\p{Ll}+\s+\p{Lu})/iu;
   const tidy = t => t.replace(/#[\p{L}\p{N}_]+/gu, '').replace(/[\p{Extended_Pictographic}\uFE0F\u20E3]/gu, '').replace(/\s+/g, ' ').trim();
   const edge = t => t.replace(/^[\s"'“”‘’*:–—-]+|[\s"'“”‘’*:,.–—-]+$/gu, '');
   const make = t => {
-    t = tidy(t).replace(/\s+(?:and|&) (?:many )?more\W*$/i, '').replace(/^(?:(?:book|title)\s*[:–-]\s*)/i, '');
+    const when = t.match(/^(.{1,80}?)\s*[([]((?:19|20)\d\d)[)\]]/); // "Begin Again (2013)"
+    if (when) return { title: edge(tidy(when[1]).replace(TAG, '')), detail: when[2] };
+    t = tidy(t).replace(/\s+(?:and|&) (?:many )?more\W*$/i, '').replace(TAG, '');
+    if (screen && !/^["“]/.test(t)) return { title: edge(t.length > 60 ? t.split(/\s*[:(]|\.\s/)[0] : t.split(/\s+[-–—|]\s+/)[0]), detail: '' };
     const quoted = t.match(/^["“]([^"“”]{2,70})["”]\s*(?:,?\s*by\s+|[-–—|:]\s*)?(.*)$/i); // “Surrounded by Psychopaths” by Thomas Erikson
     let [, title, by] = quoted || t.match(/^(.+?)["”’*]*\s*(?:,?\s+by\s+|\s+[-–—|]\s+)(.+)$/i) || [, t, ''];
     // After a dash comes either the author or a remark about the book. Keep only what looks like a name.
@@ -478,34 +490,42 @@ function titlesIn(caption) {
   const run = [...caption.matchAll(/(?:^|\s)(?:(\d{1,2})[.)]|(\d)\uFE0F?\u20E3)\s*(\S[^\n]*?)(?=\s+(?:\d{1,2}[.)]|\d\uFE0F?\u20E3)\s*\S|\n|$)/gu)]; // "1. One 2. Two" on one line
   if (run.length > 1 && run.length > numbered.length && +(run[0][1] || run[0][2]) === 1) { const inline = ok(run.map(m => make(m[3]))); if (inline.length > 1) return inline; }
   if (numbered.length) return numbered;
-  const bullets = ok([...caption.matchAll(/^\s*(?:[•▪●*➡👉✨⭐✅📚📖📕📗📘📙🎧🎙🎬🎥🍿🎵🎶🎤-]\uFE0F?\s*)+(.+)$/gmu)].filter(m => m[1].split(/\s+/).length <= 12).map(m => make(m[1])));
+  const bullets = ok([...caption.matchAll(/^\s*(?:[•▪●*➡👉✨⭐✅📚📖📕📗📘📙🎧🎙🎬🎥🍿🎵🎶🎤-]\uFE0F?\s*)+(.+)$/gmu)].filter(m => m[1].split(/\s+/).length <= 12 && /^[^\p{L}\p{N}]*[\p{Lu}\p{N}\p{Lo}]/u.test(m[1])).map(m => make(m[1])));
   if (bullets.length > 1) return bullets;
   const rows = caption.split('\n').map(r => r.trim());
   const marks = rows.map(r => r.match(/^(\p{Extended_Pictographic})\uFE0F?\s*(.+)$/u)).filter(Boolean); // the same emoji starting several lines
   const mark = marks.map(m => m[1]).find((e, _, all) => all.filter(x => x === e).length > 1);
   if (mark) { const same = ok(marks.filter(m => m[1] === mark && m[2].split(/\s+/).length <= 12).map(m => make(m[2]))); if (same.length > 1) return same; }
-  const pairs = ok(rows.filter(r => r.length <= 110 && /^["“']?[\p{Lu}\p{N}].{1,60}?["”']?,?\s+(?:by|[-–—|])\s+\p{Lu}[\p{L}.'’-]*(?:\s+\p{Lu}[\p{L}.'’-]*){0,3}\W*$/u.test(r)).map(make));
+  const pairs = screen ? [] : ok(rows.filter(r => r.length <= 110 && /^["“']?[\p{Lu}\p{N}].{1,60}?["”']?,?\s+(?:by|[-–—|])\s+\p{Lu}[\p{L}.'’-]*(?:\s+\p{Lu}[\p{L}.'’-]*){0,3}\W*$/u.test(r)).map(make));
   if (pairs.length > 1) return pairs;
   const head = rows.findIndex(r => /\b(?:books?|titles|reads|movies|films|songs|podcasts)\b[^:\n]{0,40}:/i.test(r) && !/https?:/.test(r)); // "Books mentioned: A, B, C"
   if (head >= 0) {
     const after = rows[head].slice(rows[head].indexOf(':') + 1).trim(), below = rows.slice(head + 1), end = below.findIndex((r, k) => (k > 0 && !r) || /^#/.test(r));
-    const parts = after ? after.split(/\s*[,;|•]\s*(?:and\s+)?|\s+&\s+/) : below.slice(0, end < 0 ? below.length : end).filter(Boolean);
+    const parts = after ? after.split(/\s*[,;|•]\s*(?:and\s+)?|\s+&\s+/).flatMap((p, k, all) => k && k === all.length - 1 && all.length > 2 ? p.split(/\s+and\s+(?=\p{Lu})/u) : [p]) : below.slice(0, end < 0 ? below.length : end).filter(Boolean);
     const named = ok(parts.filter(p => p.split(/\s+/).length <= 10).map(make));
     if (named.length > 1) return named;
   }
   const W = "[\\p{Lu}\\p{N}][\\p{L}\\p{N}'’&:.-]*";
-  const P = "(?:\\p{Lu}\\.|\\p{Lu}[\\p{L}'’-]+)";
+  const P = "(?:\\p{Lu}\\.|\\p{Lu}[\\p{L}'’-]+|@[\\w.]+)";
+  const tagged = screen && rows.find(r => /^[^\p{L}\p{N}]*(?:film|movie|show|series)(?: name)?\s*[:–-]\s*\S/iu.test(r)); // "Film: Laapataa Ladies"
+  if (tagged) { const one = ok([make(tagged.replace(/^[^\p{L}\p{N}]+/u, '').replace(/^(film|movie|show|series) name/i, '$1'))]); if (one.length) return one; }
+  const now = !screen && caption.match(/\b[Rr]eading ["“]?(\p{Lu}[^\n"“”]{2,70}?)["”]? by (@[\w.]+|\p{Lu}[\p{L}.'’-]+(?: \p{Lu}[\p{L}.'’-]+){0,2})/u);
+  if (now) return ok([{ title: edge(now[1]), detail: edge(now[2]) }]);
+  const dated = ok([...caption.matchAll(new RegExp(`(${W}(?:[ ](?:${W}|of|the|and|a|an|in|to|for|with|on|is|at|from|&))*)\\s*\\(((?:19|20)\\d\\d)\\)`, 'gu'))].map(m => ({ title: edge(m[1].replace(TAG, '').replace(/^(?:In|I adore|I love|Watch|From|And|But)\s+(?=\p{Lu})/u, '')), detail: m[2] }))); // "In The Holdovers (2023), …"
+  if (dated.length) return dated;
+  const out = ok([...caption.matchAll(new RegExp(`\\b[Ww]atch (${W}(?:[ ](?:${W}|of|the|and|a|an|in|to|for|with|on|&))*),? (?:out now|now (?:streaming|playing)|streaming|only on|in (?:cinemas|theatres))`, 'gu'))].map(m => ({ title: edge(m[1]), detail: '' })));
+  if (out.length) return out;
   const by = ok([...caption.matchAll(new RegExp(`["“]?(${W}(?:[ ](?:${W}|of|the|and|a|an|in|to|for|with|on|is|be|at|from|as|your|you|who|that|like|not|it|or))*)["”]?,? by (${P}(?: ${P}){0,2})`, 'gu'))].map(m => ({ title: edge(m[1]), detail: edge(m[2]) })));
-  if (by.length) return by;
-  return ok([...caption.matchAll(/[“"]([^“”"\n]{2,60})[”"]/gu)].map(m => ({ title: edge(tidy(m[1])), detail: '' })));
+  if (by.length && !screen) return by;
+  return ok([...caption.matchAll(/[“"]([^“”"\n]{2,60})[”"]/gu)].map(m => ({ title: edge(tidy(m[1])), detail: '' })).filter(n => /^[^\p{L}\p{N}]*[\p{Lu}\p{N}\p{Lo}]/u.test(n.title))); // “club” in the middle of a sentence is not a name
 }
 /* "Comment “location”", "Follow for more": asks aimed at viewers, never the name of anything. */
 const isAsk = s => /^[^\p{L}\p{N}]*(?:(?:comment|type|dm)\b(?=\s*["“'‘]|\s+(?:me|us|for|to|below|down|and|[A-Z]{3,})\b)|(?:follow|save|share|tag)\b.*\b(?:this|for|me|us|more|post|reel|friends?|someone|your)\b|link in (?:my |the )?bio)/iu.test(s);
 /* The first line of a caption that says something. */
 function firstLine(caption) {
-  const lines = caption.split('\n').map(s => s.replace(/#[\p{L}\p{N}_]+/gu, '').replace(/\s*📍.*$/u, '').replace(/\s+/g, ' ').trim()).filter(s => /[\p{L}\p{N}]/u.test(s));
+  const lines = caption.split('\n').map(s => s.replace(/https?:\/\/\S+/g, '').replace(/#[\p{L}\p{N}_]+/gu, '').replace(/\s*📍.*$/u, '').replace(/\s+/g, ' ').trim()).filter(s => /[\p{L}\p{N}]/u.test(s));
   const line = lines.find(s => !isAsk(s)) || '';
-  if (!line) return lines.length ? '' : caption.replace(/#/g, '').replace(/\s+/g, ' ').trim();
+  if (!line) return lines.length ? '' : caption.replace(/https?:\/\/\S+/g, '').replace(/#/g, '').replace(/\s+/g, ' ').trim();
   if (line === lines[0]) return line;
   const plain = line.replace(/^[^\p{L}\p{N}]+|[)\]\s]+$/gu, '').replace(/^(?:bangalore|banglore|bengaluru|blr)\s*[,|:–-]\s*/i, ''); // "(Banglore, late night cafe)"
   return plain.charAt(0).toUpperCase() + plain.slice(1);
@@ -536,12 +556,16 @@ function readShared(text, listId) {
   const seenList = [kind === 'films' ? 'movies' : kind, 'movies'].find(id => listOf(id)); // where titles read from the reel belong
   const all = [by, user, caption, link].join('\n'), 
     // A film or Hindi song and no other clue is taken as a dance: many dance captions never mention dancing.
-    list = listId || suggest(all) || (song && (song.hindi || song.film) && listOf('dance') ? 'dance' : undefined) || (seenTitles.length ? seenList : undefined), l = listOf(list);
+    // Words shown in the reel count when the caption gives no clue, and the account's own subject comes last.
+    screen = [...new Set(cover.filter(c => c.conf >= 80).map(c => c.text))].join('\n'), filmi = song && (song.hindi || song.film) && !OTHER.test(caption) && listOf('dance') ? 'dance' : undefined,
+    list = listId || suggest(all) || (seenTitles.length > 1 ? seenList : undefined) || suggest(screen, ['movies', 'shows', 'books', 'podcasts']) || filmi || (seenTitles.length ? seenList : undefined) || suggest(screen, ['food', 'dance', 'activities']) || ACCOUNTS.find(([id, re]) => re.test(user || by) && listOf(id))?.[0], l = listOf(list);
   const first = firstLine(caption);
   let title = first.length > 70 ? first.slice(0, 70).replace(/\s+\S*$/, '') + '…' : first;
   let area = '', detail = '', names = [];
+  if (list === 'podcasts') title = caption.match(/\b(?:[Ll]isten(?:ing)? to|on|from) ((?:The )?\p{Lu}[\p{L}\p{N}'’&]*(?: (?:\p{Lu}[\p{L}\p{N}'’&]*|of|and|the|&|in|with|to))*) [Pp]odcast\b/u)?.[1] || title.replace(/\s*[([].*$/, '').replace(/\s+[-–—|]\s+(?:no |spoiler|episode|ep\b|review).*$/i, '').trim() || title; // "The Agent - No spoilers!"
   if (NAMED.includes(list) && caption) {
-    names = titlesIn(caption);
+    names = titlesIn(caption, list);
+    if (list === 'podcasts' && title && title.length < 45 && !/podcasts|episodes|\d/i.test(title)) names = []; // the name comes first, then a review
     if (names.length === 1 && !(list === 'songs' && song)) { title = names[0].title; detail = names[0].detail; }
   }
   if (list === seenList && seenTitles.length > names.length && names.length < 2) { // the caption lists no titles, but the reel shows them
@@ -688,7 +712,7 @@ function settingsSheet() {
       <form data-form="key"><label>GitHub access key<input name="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Starts with github_pat_"></label>
       <p class="error" role="alert"></p><button class="second">Turn on</button></form>
       <a class="plain" href="${NEW_KEY}" target="_blank" rel="noopener noreferrer">Make an access key</a>`}
-    <p class="soft">Wishbox version 15</p>
+    <p class="soft">Wishbox version 16</p>
     <input type="file" id="file" accept=".json,application/json" hidden></div>`);
   $('#file').onchange = e => e.target.files[0] && restore(e.target.files[0]);
 }
